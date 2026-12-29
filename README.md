@@ -4,13 +4,14 @@ Latch brings an iPhone Guided Access–style session lock to any Android phone, 
 
 It works without Device Owner by using **Shizuku** or **root** to drive Android's own screen pinning, system-bar lockdown and settings.
 
-> **Status:** Latch 2.0. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
+> **Status:** Latch 2.1. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
 
 ## Features
 
 | Feature | What Latch does |
 | --- | --- |
 | One UI design | Light and dark themes follow the phone. Rounded cards, pill buttons, One UI blue accents, and a matching app icon, exit sheet and touch shield. |
+| Silent pin and unpin | Android's "App pinned" and "App unpinned" toasts do not appear when a session starts or ends. Latch briefly mutes SystemUI toasts around the pin change and restores the setting a few seconds later. |
 | Enter with a button combo | Hold **Vol ↑ + Vol ↓** together for ~0.9 s on the Latch deck to start a session. |
 | Exit with a button combo | Hold **Vol ↑ + Vol ↓** together for ~0.9 s in the locked app to open the exit sheet. |
 | Passcode | Optional 4-digit code. When set, the exit sheet needs the code before it ends the session. |
@@ -86,6 +87,7 @@ The guard needs:
 | Pin the app | `am task lock <taskId>` through Shizuku shell or root. This puts the chosen task into Android's pinned lock-task mode. |
 | Seal the system bars | `cmd statusbar send-disable-flag statusbar-expansion home recents notification-peek search system-icons clock notification-icons`. On exit: `cmd statusbar send-disable-flag none` and `cmd statusbar collapse`. |
 | Pin setting | Ensures `secure lock_to_app_enabled=1` during the session and restores the previous value. |
+| Silent pin and unpin | Before `am task lock` or `am task lock stop`, Latch saves SystemUI's `TOAST_WINDOW` app op, sets it to `ignore`, and restores the saved mode about 4 seconds later, after the queued system toast expires. The saved mode is kept in preferences so a process restart can restore it on the next launch. |
 | Combo | Hardware key filter in Latch Guard (`onKeyEvent`) detects both volume keys held for 0.9 s. On the Latch deck, the activity's `dispatchKeyEvent` handles the same combo. |
 | Exit sheet | A `TYPE_ACCESSIBILITY_OVERLAY` window, because Android blocks normal activities from appearing over a pinned task. |
 | Touch lock | A full-screen `TYPE_ACCESSIBILITY_OVERLAY` that consumes all touches; the exit sheet sits above it when opened. |
@@ -116,8 +118,9 @@ The guard needs:
 | Auto updater and settings | On the Android 15 emulator with internet: the 1.3 release APK's start check and **Check for updates** both reported "You are on the latest version" against the published v1.2 release. A debug build labeled 1.1 showed the **Latch 1.2 is ready** prompt after onboarding, the Settings update card after **Later**, and no prompt after the start-check switch was turned off and the app was force-stopped and relaunched. **Check for updates** then found v1.2; **Download and install** opened Android's "Install unknown apps" screen first, then downloaded `latch-1.2.apk` (6,674,671 bytes, SHA-256 matched the release) and opened the package installer's "Do you want to update this app?" prompt. The installer confirmation was cancelled, so a full in-place install was not completed. The switch value was saved in preferences (`auto_check_updates`). |
 | One UI redesign (2.0) | On the Android 15 emulator with Shizuku, checked the light and dark themes on the home screen, all four onboarding steps, Setup, app picker, wake-up apps, passcode dialog, Settings, the touch-lock shield and the exit sheet (button and passcode). Started and ended sessions with the exit combo and passcode; pinning, touch lock, bar lock, `auto_check_updates` and passcode storage all worked. |
 | Update flow (2.0 UI) | With a debug build labeled 1.2, the new update dialog appeared on launch against the published 1.3 release. **Later** closed it; **Settings** showed the update card, and **Check for updates on start** saved `auto_check_updates="false"` and back on. **Download and install** opened Android's "Install unknown apps" screen until allowed, then downloaded `latch-1.3.apk` (6,691,523 bytes, matching the release) with the progress bar, verified it, and opened the package installer's "Do you want to update this app?" prompt. The final install was cancelled. |
+| Silent pin and unpin (2.1) | On the Android 15 emulator with Shizuku and the release APK, started a Clock session from **Start session** and ended it with the volume combo and **End session**. No "App pinned" or "App unpinned" toast appeared in screenshots 2–6 s after each change. SystemUI's `TOAST_WINDOW` app op was `ignore` during the change and back to `default` about 4 s later. Startup recovery was also checked on the debug build: a simulated saved mute (`original_mode=allow`) changed the app op from `ignore` to `allow` on launch, and the saved value was cleared. |
 
-**Not separately verified by us:** the Root backend (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app), real carrier calls (the emulator call is simulated), the gesture guards on a real One UI 9 phone, the first-run setup guide on a real One UI 9 phone, the auto updater on a real One UI 9 phone, the One UI redesign on a real One UI 9 phone, and completing the final installer confirmation for an in-place update. The guard strips, the setup guide, the updater and the One UI redesign are verified on the Android 15 emulator only. On the Galaxy Z Fold 8 Ultra running One UI 9, confirm that edge swipes no longer pull in the blank top and bottom bars, that the setup guide and new One UI layout read well on the phone, and that the update prompt appears and installs cleanly.
+**Not separately verified by us:** the Root backend (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app), real carrier calls (the emulator call is simulated), the gesture guards on a real One UI 9 phone, the first-run setup guide on a real One UI 9 phone, the auto updater on a real One UI 9 phone, the One UI redesign on a real One UI 9 phone, the silent pin and unpin on a real One UI 9 phone, and completing the final installer confirmation for an in-place update. The guard strips, the setup guide, the updater and the One UI redesign are verified on the Android 15 emulator only. On the Galaxy Z Fold 8 Ultra running One UI 9, confirm that edge swipes no longer pull in the blank top and bottom bars, that the setup guide and new One UI layout read well on the phone, that the pinned and unpinned toasts are gone, and that the update prompt appears and installs cleanly.
 
 ## Limits
 
@@ -144,7 +147,7 @@ Every release follows these rules:
 - Put the APK SHA-256 in the release notes and update this README's status line.
 - Never skip or reuse a version number.
 
-`AGENTS.md` repeats these rules for AI coding tools and new chats. Current version: **2.0** (`versionCode` 7).
+`AGENTS.md` repeats these rules for AI coding tools and new chats. Current version: **2.1** (`versionCode` 8).
 
 ## Build from source
 

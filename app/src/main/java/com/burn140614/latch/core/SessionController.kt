@@ -465,6 +465,7 @@ object SessionController {
             )
             LatchSessionService.stop(ctx)
             LatchAccessibilityService.instance?.removeAllOverlays()
+            TaskOps.restorePendingToastMute()
         }
     }
 

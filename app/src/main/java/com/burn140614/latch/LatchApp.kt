@@ -8,6 +8,7 @@ import android.util.Log
 import com.burn140614.latch.core.LatchStore
 import com.burn140614.latch.core.Privilege
 import com.burn140614.latch.core.SessionController
+import com.burn140614.latch.core.TaskOps
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +35,8 @@ class LatchApp : Application() {
             delay(350)
             if (store.isSessionActive() && !SessionController.isActive) {
                 SessionController.recoverStaleSession()
+            } else {
+                TaskOps.restorePendingToastMute()
             }
         }
     }
@@ -43,6 +46,7 @@ class LatchApp : Application() {
             Shizuku.addBinderReceivedListenerSticky {
                 Privilege.refreshShizuku()
                 Log.i("LatchApp", "Shizuku binder received")
+                appScope.launch { TaskOps.restorePendingToastMute() }
             }
             Shizuku.addBinderDeadListener {
                 Privilege.refreshShizuku()
