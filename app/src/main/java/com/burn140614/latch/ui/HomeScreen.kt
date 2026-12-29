@@ -97,7 +97,11 @@ fun HomeRoute(
         )
 
         Column(Modifier.fillMaxSize()) {
-            TopBar(status = state.status, onOpenSetup = vm::openSetup)
+            TopBar(
+                status = state.status,
+                onOpenSettings = vm::openSettings,
+                onOpenSetup = vm::openSetup
+            )
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 168.dp),
@@ -187,6 +191,12 @@ fun HomeRoute(
             onDismiss = vm::closePin
         )
     }
+    if (state.showSettings) {
+        SettingsSheet(state = state, vm = vm)
+    }
+    if (state.showUpdatePrompt && state.update != null && !state.showSettings) {
+        UpdateDialog(state = state, vm = vm)
+    }
 }
 
 @Composable
@@ -219,7 +229,7 @@ fun DottedBackdrop(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TopBar(status: SetupStatus, onOpenSetup: () -> Unit) {
+private fun TopBar(status: SetupStatus, onOpenSettings: () -> Unit, onOpenSetup: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -249,6 +259,43 @@ private fun TopBar(status: SetupStatus, onOpenSetup: () -> Unit) {
                 color = AmberLight
             )
         }
+        Surface(
+            onClick = onOpenSettings,
+            shape = CircleShape,
+            color = Card,
+            border = BorderStroke(1.dp, CardStroke),
+            modifier = Modifier
+                .size(38.dp)
+                .semantics { contentDescription = "Open settings" }
+        ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(18.dp)) {
+                    val strokeWidth = 1.7.dp.toPx()
+                    val rows = listOf(0.2f to 0.35f, 0.5f to 0.7f, 0.8f to 0.45f)
+                    rows.forEach { (yFraction, knobFraction) ->
+                        val y = size.height * yFraction
+                        drawLine(
+                            color = Cream,
+                            start = Offset(size.width * 0.04f, y),
+                            end = Offset(size.width * 0.96f, y),
+                            strokeWidth = strokeWidth,
+                            cap = StrokeCap.Round
+                        )
+                        drawCircle(
+                            color = Card,
+                            radius = 3.3.dp.toPx(),
+                            center = Offset(size.width * knobFraction, y)
+                        )
+                        drawCircle(
+                            color = AmberLight,
+                            radius = 2.1.dp.toPx(),
+                            center = Offset(size.width * knobFraction, y)
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.width(8.dp))
         Surface(
             onClick = onOpenSetup,
             shape = RoundedCornerShape(40.dp),

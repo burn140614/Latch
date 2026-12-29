@@ -14,6 +14,9 @@ import com.burn140614.latch.core.SessionConfig
 import com.burn140614.latch.core.SessionController
 import com.burn140614.latch.core.SessionEndInfo
 import com.burn140614.latch.core.TargetApp
+import com.burn140614.latch.core.UpdateCheckResult
+import com.burn140614.latch.core.UpdateInfo
+import com.burn140614.latch.core.UpdateManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -53,6 +56,8 @@ data class SetupStatus(
     val remainingSteps: Int get() = 4 - readySteps
 }
 
+enum class UpdateCheckState { IDLE, CHECKING, UP_TO_DATE, AVAILABLE, ERROR }
+
 data class UiState(
     val config: SessionConfig? = null,
     val status: SetupStatus = SetupStatus(),
@@ -66,14 +71,27 @@ data class UiState(
     val showOnboarding: Boolean = false,
     val showAppPicker: Boolean = false,
     val showPriority: Boolean = false,
-    val showPin: Boolean = false
+    val showPin: Boolean = false,
+    val autoCheckUpdates: Boolean = true,
+    val showSettings: Boolean = false,
+    val showUpdatePrompt: Boolean = false,
+    val updateCheck: UpdateCheckState = UpdateCheckState.IDLE,
+    val update: UpdateInfo? = null,
+    val updateError: String? = null,
+    val updateDownloading: Boolean = false,
+    val updateProgress: Int = 0,
+    val updateInstallMessage: String? = null
 )
 
 class LatchViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx = app.applicationContext
     private val store = LatchStore(ctx)
     private val _state = MutableStateFlow(
-        UiState(config = store.config(), showOnboarding = store.shouldShowOnboarding())
+        UiState(
+            config = store.config(),
+            showOnboarding = store.shouldShowOnboarding(),
+            autoCheckUpdates = store.autoCheckUpdates()
+        )
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
@@ -83,6 +101,7 @@ class LatchViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         refresh(reloadApps = true, forceRoot = store.config().backend == Backend.ROOT)
+        if (store.autoCheckUpdates()) checkForUpdates(manual = false)
     }
 
     fun onResume() {
@@ -127,6 +146,7 @@ class LatchViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { old ->
             old.copy(
                 config = cfg,
+                autoCheckUpdates = store.autoCheckUpdates(),
                 status = status,
                 sessionActive = SessionController.isActive || SessionController.isStarting,
                 lastEnd = store.lastEnd(),
@@ -158,6 +178,7 @@ class LatchViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { old ->
                     old.copy(
                         config = cfg,
+                        autoCheckUpdates = store.autoCheckUpdates(),
                         status = status,
                         apps = apps,
                         loadingApps = false,
@@ -185,6 +206,119 @@ class LatchViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeSetup() {
         _state.update { it.copy(showSetup = false) }
+    }
+
+    fun openSettings() {
+        _state.update { it.copy(showSettings = true, showUpdatePrompt = false) }
+        refreshNow()
+    }
+
+    fun closeSettings() {
+        _state.update { it.copy(showSettings = false) }
+    }
+
+    fun setAutoCheckUpdates(enabled: Boolean) {
+        store.setAutoCheckUpdates(enabled)
+        _state.update { it.copy(autoCheckUpdates = enabled) }
+    }
+
+    fun checkForUpdates(manual: Boolean = true) {
+        if (_state.value.updateCheck == UpdateCheckState.CHECKING) return
+        _state.update {
+            it.copy(
+                updateCheck = UpdateCheckState.CHECKING,
+                updateError = null,
+                updateInstallMessage = null
+            )
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { UpdateManager.checkForUpdate() }
+            when (result) {
+                is UpdateCheckResult.UpToDate -> _state.update {
+                    it.copy(
+                        updateCheck = UpdateCheckState.UP_TO_DATE,
+                        update = null,
+                        updateError = null,
+                        showUpdatePrompt = false,
+                        updateInstallMessage = null
+                    )
+                }
+                is UpdateCheckResult.Available -> _state.update {
+                    it.copy(
+                        updateCheck = UpdateCheckState.AVAILABLE,
+                        update = result.update,
+                        updateError = null,
+                        showUpdatePrompt = it.showUpdatePrompt || !manual
+                    )
+                }
+                is UpdateCheckResult.Failed -> _state.update {
+                    it.copy(
+                        updateCheck = if (manual) UpdateCheckState.ERROR else UpdateCheckState.IDLE,
+                        updateError = if (manual) result.message else null
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissUpdatePrompt() {
+        _state.update { it.copy(showUpdatePrompt = false) }
+    }
+
+    fun downloadAndInstallUpdate() {
+        val snapshot = _state.value
+        val update = snapshot.update ?: return
+        if (snapshot.updateDownloading) return
+        if (!UpdateManager.canInstallPackages(ctx)) {
+            _state.update {
+                it.copy(updateInstallMessage = "Allow Latch to install unknown apps, then tap Update again.")
+            }
+            UpdateManager.openInstallPermissionSettings(ctx)
+            return
+        }
+        _state.update {
+            it.copy(
+                updateDownloading = true,
+                updateProgress = 0,
+                updateError = null,
+                updateInstallMessage = null
+            )
+        }
+        viewModelScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                runCatching {
+                    UpdateManager.downloadApk(ctx, update) { percent ->
+                        _state.update { it.copy(updateProgress = percent) }
+                    }
+                }.getOrNull()
+            }
+            if (file == null) {
+                _state.update {
+                    it.copy(
+                        updateDownloading = false,
+                        updateProgress = 0,
+                        updateError = "Could not download the update. Check your internet connection and try again."
+                    )
+                }
+                return@launch
+            }
+            val started = UpdateManager.installApk(ctx, file)
+            _state.update {
+                if (started) {
+                    it.copy(
+                        updateDownloading = false,
+                        updateProgress = 100,
+                        showUpdatePrompt = false,
+                        updateInstallMessage = "Installer opened. Follow the prompts to finish updating."
+                    )
+                } else {
+                    it.copy(
+                        updateDownloading = false,
+                        updateError = "Could not open Android's installer. Try again."
+                    )
+                }
+            }
+        }
     }
 
     fun finishOnboarding() {
@@ -388,7 +522,9 @@ class LatchViewModel(app: Application) : AndroidViewModel(app) {
     fun onComboPressed() {
         if (SessionController.isActive) return
         val snapshot = _state.value
-        if (snapshot.showOnboarding || snapshot.showSetup || snapshot.showAppPicker || snapshot.showPriority || snapshot.showPin) return
+        if (snapshot.showOnboarding || snapshot.showSetup || snapshot.showSettings || snapshot.showUpdatePrompt ||
+            snapshot.showAppPicker || snapshot.showPriority || snapshot.showPin
+        ) return
         val cfg = store.config()
         if (cfg.target == null) {
             _state.update {

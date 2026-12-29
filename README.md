@@ -4,7 +4,7 @@ Latch brings an iPhone Guided Access–style session lock to any Android phone, 
 
 It works without Device Owner by using **Shizuku** or **root** to drive Android's own screen pinning, system-bar lockdown and settings.
 
-> **Status:** Latch 1.2. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
+> **Status:** Latch 1.3. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
 
 ## Features
 
@@ -26,6 +26,7 @@ It works without Device Owner by using **Shizuku** or **root** to drive Android'
 | Volume-key mute | Optional blocking of single volume presses. Holding both keys still opens the exit sheet. |
 | One-tap setup | Shizuku/root enables Latch Guard (accessibility), the notification watch, and grants phone + notification permissions. |
 | First-run setup guide | The first time Latch opens, a four-step guide walks through installing and starting Shizuku, granting access, switching on the guard, and how to start and exit a session. Reopen it any time from **Set up** → **Open setup guide**. |
+| Auto updater and settings | When the app opens, Latch asks GitHub for the latest release and shows an update prompt if a newer version exists. The round settings button in the top bar opens **Settings**, with the current version, **Check for updates**, and a **Check for updates on start** switch. **Update** downloads the release APK, checks its SHA-256 when GitHub provides one, and opens Android's installer. |
 
 ## Requirements
 
@@ -111,8 +112,9 @@ The guard needs:
 | Crash recovery | A session left active by a killed process is unpinned and its settings restored on the next launch, with the summary marked as guard lost. |
 | Helper restart during exit | With Shizuku killed mid-session, cleanup retries until Shizuku is back, then completes the unpin and restore without losing the record. |
 | First-run setup guide | On a fresh install (release APK), the guide opened at the welcome step. The Shizuku step detected "running, permission not granted" and switched to connected after the Shizuku prompt was allowed. One-tap setup turned all four rows green. **Start using Latch** opened the home screen, and the guide did not show again after a force-stop and relaunch. **Open setup guide** in Set up reopened it, and **Open developer options** reached Android's Developer options screen. |
+| Auto updater and settings | On the Android 15 emulator with internet: the 1.3 release APK's start check and **Check for updates** both reported "You are on the latest version" against the published v1.2 release. A debug build labeled 1.1 showed the **Latch 1.2 is ready** prompt after onboarding, the Settings update card after **Later**, and no prompt after the start-check switch was turned off and the app was force-stopped and relaunched. **Check for updates** then found v1.2; **Download and install** opened Android's "Install unknown apps" screen first, then downloaded `latch-1.2.apk` (6,674,671 bytes, SHA-256 matched the release) and opened the package installer's "Do you want to update this app?" prompt. The installer confirmation was cancelled, so a full in-place install was not completed. The switch value was saved in preferences (`auto_check_updates`). |
 
-**Not separately verified by us:** the Root backend (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app), real carrier calls (the emulator call is simulated), the gesture guards on a real One UI 9 phone, and the first-run setup guide on a real One UI 9 phone. The guard strips and the setup guide are verified on the Android 15 emulator only. On the Galaxy Z Fold 8 Ultra running One UI 9, confirm that edge swipes no longer pull in the blank top and bottom bars and that the setup guide reads well on the phone.
+**Not separately verified by us:** the Root backend (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app), real carrier calls (the emulator call is simulated), the gesture guards on a real One UI 9 phone, the first-run setup guide on a real One UI 9 phone, the auto updater on a real One UI 9 phone, and completing the final installer confirmation for an in-place update. The guard strips, the setup guide and the updater are verified on the Android 15 emulator only. On the Galaxy Z Fold 8 Ultra running One UI 9, confirm that edge swipes no longer pull in the blank top and bottom bars, that the setup guide reads well on the phone, and that the update prompt appears and installs cleanly.
 
 ## Limits
 
@@ -125,6 +127,7 @@ Latch deliberately uses Android screen pinning, not Device Owner provisioning, s
 - **Overlay-heavy apps and games.** Screen pinning may block or interfere with apps that launch other activities (camera, file picker, custom tabs, in-app updates). Test your target app.
 - **Edge strips take edge touches.** While a session runs, touches that start in the top status-bar/cutout strip or the bottom gesture/navigation strip are ignored by design; they are what stop the blank system bars from reappearing. App controls drawn inside those strips cannot be tapped during a session.
 - **The helper must be reachable to exit cleanly.** If Shizuku or root stops mid‑session, the exit sheet still opens, but unpin and bar restore retry for about 10 seconds with a fresh helper connection. If the helper stays down, the active-session record is kept and the next launch of Latch cleans it up. If Latch Guard itself is switched off, Latch ends the session as soon as it notices.
+- **Updates come from GitHub, not the Play Store.** Update checks need internet access and read the latest release from `github.com/burn140614/Latch`. Latch checks when the app opens (if the switch is on) or when you tap **Check for updates**. It does not update in the background without you opening the app, and Android always asks you to confirm the install. On Android 8+ you must allow “Install unknown apps” for Latch once.
 - **Reporting problems.** Please open an issue with logs (`adb logcat -s LatchSession LatchTaskOps LatchGuard LatchPrivilege`).
 
 ## Versioning
@@ -138,7 +141,7 @@ Every release follows these rules:
 - Put the APK SHA-256 in the release notes and update this README's status line.
 - Never skip or reuse a version number.
 
-`AGENTS.md` repeats these rules for AI coding tools and new chats. Current version: **1.2** (`versionCode` 5).
+`AGENTS.md` repeats these rules for AI coding tools and new chats. Current version: **1.3** (`versionCode` 6).
 
 ## Build from source
 
@@ -159,11 +162,11 @@ Release signing can be supplied through `keystore.properties` or environment var
 ```
 app/src/main/java/com/burn140614/latch/
   LatchApp.kt                 notifications, Shizuku listeners, crash recovery
-  core/                       config store, privileges, task ops, setup, session controller
+  core/                       config store, privileges, task ops, setup, updater, session controller
   access/                     Latch Guard accessibility service, exit sheet, touch shield, gesture guards
   notify/                     notification listener + priority alert rules
   service/                    foreground session watchdog
-  ui/                         Jetpack Compose dashboard, onboarding guide, sheets, passcode dialog
+  ui/                         Jetpack Compose dashboard, onboarding guide, settings, sheets, passcode dialog
 ```
 
 ## Credits

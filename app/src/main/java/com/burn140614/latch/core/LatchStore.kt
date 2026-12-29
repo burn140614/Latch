@@ -62,6 +62,9 @@ class LatchStore(context: Context) {
 
     fun setOnboardingDone(done: Boolean) = prefs.edit().putBoolean(KEY_ONBOARDING_DONE, done).apply()
 
+    fun autoCheckUpdates(): Boolean = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true)
+    fun setAutoCheckUpdates(value: Boolean) = prefs.edit().putBoolean(KEY_AUTO_CHECK_UPDATES, value).apply()
+
     fun setTarget(target: TargetApp?) {
         prefs.edit().apply {
             if (target == null) {
@@ -186,6 +189,7 @@ class LatchStore(context: Context) {
     private companion object {
         const val PREFS = "latch_prefs"
         const val KEY_ONBOARDING_DONE = "onboarding_done"
+        const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
         const val KEY_BACKEND = "backend"
         const val KEY_TARGET_PKG = "target_pkg"
         const val KEY_TARGET_LABEL = "target_label"
