@@ -4,7 +4,7 @@ Latch brings an iPhone Guided Access–style session lock to any Android phone, 
 
 It works without Device Owner by using **Shizuku** or **root** to drive Android's own screen pinning, system-bar lockdown and settings.
 
-> **Status:** `0.1.0-alpha` prerelease. Built for Android 8.0+ (API 26+). So far it has been tested on an Android 15 emulator with Shizuku; it has not yet been run on a Samsung One UI phone. It is not a hardware security boundary — see [Limits](#limits).
+> **Status:** Latch 1.0. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
 
 ## Features
 
@@ -35,7 +35,7 @@ It works without Device Owner by using **Shizuku** or **root** to drive Android'
 
 ## Setup
 
-1. Install the APK from the prerelease.
+1. Install the APK from the release.
 2. Start Shizuku (or make sure root is available):
    - **Shizuku:** install [Shizuku](https://shizuku.rikka.app/), enable Developer options → Wireless debugging, pair and start Shizuku from its app. Keep Shizuku running.
    - **Root:** make sure your superuser manager grants root to Latch.
@@ -90,7 +90,9 @@ The guard needs:
 
 ## What has been tested
 
-Tested on an Android 15 (API 35) emulator, 720 × 1600, 3-button navigation, using the **release APK** where noted:
+**Real device:** tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9**, where it works as intended.
+
+**Emulator:** tested on an Android 15 (API 35) emulator, 720 × 1600, 3-button navigation, using the **release APK** where noted:
 
 | Area | Result |
 | --- | --- |
@@ -104,7 +106,7 @@ Tested on an Android 15 (API 35) emulator, 720 × 1600, 3-button navigation, usi
 | Crash recovery | A session left active by a killed process is unpinned and its settings restored on the next launch, with the summary marked as guard lost. |
 | Helper restart during exit | With Shizuku killed mid-session, cleanup retries until Shizuku is back, then completes the unpin and restore without losing the record. |
 
-**Not yet verified on a device:** Samsung One UI (no Samsung hardware or emulator image was available), the Root backend (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app), real carrier calls (the emulator call is simulated), and gesture navigation (tested with 3-button navigation).
+**Not separately verified by us:** the Root backend (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app), real carrier calls (the emulator call is simulated), and gesture navigation (tested with 3-button navigation).
 
 ## Limits
 
@@ -113,10 +115,10 @@ Latch deliberately uses Android screen pinning, not Device Owner provisioning, s
 - **Not a security boundary.** Someone with adb access, a rooted shell, the ability to reboot the phone, or the ability to force-stop Latch can still escape. A reboot clears pinning and the system-bar flags.
 - **No Device Owner.** True unescapable lock-task mode requires a Device Owner / fully managed device or a custom ROM. Latch does not factory-reset or provision your phone.
 - **Call auto-exit depends on Android reporting the call state and the priority app posting a notification.** If phone permission is missing or the dialer uses a non-standard path, the call notification category is still checked.
-- **One UI versions vary.** The app targets AOSP commands that One UI ships. If a Samsung build removes `cmd statusbar` flag support, the pin itself still hides the bars, but the extra flag layer may be ignored. Please report the model and build.
+- **One UI versions vary.** Latch is tested on One UI 9 and targets AOSP commands that One UI ships. If a Samsung build removes `cmd statusbar` flag support, the pin itself still hides the bars, but the extra flag layer may be ignored. Please report the model and build.
 - **Overlay-heavy apps and games.** Screen pinning may block or interfere with apps that launch other activities (camera, file picker, custom tabs, in-app updates). Test your target app.
 - **The helper must be reachable to exit cleanly.** If Shizuku or root stops mid‑session, the exit sheet still opens, but unpin and bar restore retry for about 10 seconds with a fresh helper connection. If the helper stays down, the active-session record is kept and the next launch of Latch cleans it up. If Latch Guard itself is switched off, Latch ends the session as soon as it notices.
-- **Alpha software.** Expect rough edges; please open an issue with logs (`adb logcat -s LatchSession LatchTaskOps LatchGuard LatchPrivilege`).
+- **Reporting problems.** Please open an issue with logs (`adb logcat -s LatchSession LatchTaskOps LatchGuard LatchPrivilege`).
 
 ## Build from source
 
