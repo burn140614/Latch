@@ -4,20 +4,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Latch mark: open shackle over a warm rounded body. -->
+    <!-- Latch mark: white open shackle over a rounded body on One UI blue. -->
     <path
-        android:pathData="M39,49 V39 C39,30.7 45.7,24 54,24 C60.8,24 66.6,28.4 68.5,34.5"
-        android:strokeColor="#0C1514"
-        android:strokeWidth="8"
+        android:pathData="M39,49 V40 C39,31.2 45.7,24 54,24 C61.4,24 67.6,28.6 69.5,34.7"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="7.5"
         android:strokeLineCap="round"
         android:fillColor="#00000000" />
     <path
-        android:pathData="M31,47 H77 C81.4,47 85,50.6 85,55 V79 C85,83.4 81.4,87 77,87 H31 C26.6,87 23,83.4 23,79 V55 C23,50.6 26.6,47 31,47 Z"
-        android:fillColor="#0C1514" />
+        android:pathData="M32,47 H76 C80.4,47 84,50.6 84,55 V79 C84,83.4 80.4,87 76,87 H32 C27.6,87 24,83.4 24,79 V55 C24,50.6 27.6,47 32,47 Z"
+        android:fillColor="#FFFFFF" />
     <path
-        android:pathData="M54,60 m-4.2,0 a4.2,4.2 0 1,0 8.4,0 a4.2,4.2 0 1,0 -8.4,0"
-        android:fillColor="#FF7A3D" />
+        android:pathData="M54,60 m-4.4,0 a4.4,4.4 0 1,0 8.8,0 a4.4,4.4 0 1,0 -8.8,0"
+        android:fillColor="#0670E8" />
     <path
-        android:pathData="M52,63 H56 L57.2,74 H50.8 Z"
-        android:fillColor="#FF7A3D" />
+        android:pathData="M52,63 H56 L57.3,74.5 H50.7 Z"
+        android:fillColor="#0670E8" />
 </vector>

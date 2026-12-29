@@ -20,4 +20,4 @@ For every release:
 5. Update the status line in `README.md` to the new version.
 6. Never reuse, skip or change a released version number.
 
-Current version: **1.3** (`versionCode` 6).
+Current version: **2.0** (`versionCode` 7).

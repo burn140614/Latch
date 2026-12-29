@@ -1,34 +1,31 @@
 package com.burn140614.latch.ui
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -44,23 +41,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.burn140614.latch.core.AppEntry
 import com.burn140614.latch.core.Backend
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SetupSheet(
     state: UiState,
@@ -68,240 +65,216 @@ fun SetupSheet(
     onRequestRuntimePermissions: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colors = MaterialTheme.colorScheme
     val status = state.status
     ModalBottomSheet(
         onDismissRequest = vm::closeSetup,
         sheetState = sheetState,
-        containerColor = InkLift,
-        contentColor = Cream,
-        scrimColor = Color(0xCC020606),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = MutedDim) }
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.surface,
+        contentColor = colors.onSurface,
+        scrimColor = colors.scrim.copy(alpha = 0.42f),
+        dragHandle = {
+            Column(Modifier.statusBarsPadding()) { OneUiDragHandle() }
+        }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 26.dp)
+                .padding(top = 2.dp, bottom = 24.dp)
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column {
-                Text("SETUP", style = MaterialTheme.typography.labelSmall, color = AmberLight)
-                Spacer(Modifier.height(5.dp))
-                Text("Make Latch ready", style = MaterialTheme.typography.headlineMedium, color = Cream)
-                Spacer(Modifier.height(5.dp))
-                Text(
-                    "Latch borrows Shizuku or root to switch on its guard. One tap does the whole checklist below; manual switches stay available.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Muted
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Card)
-                    .padding(5.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                BackendTab(
-                    modifier = Modifier.weight(1f),
-                    title = "Shizuku",
-                    caption = "No root · wireless debugging",
-                    selected = status.selectedBackend == Backend.SHIZUKU,
-                    onClick = { vm.setBackend(Backend.SHIZUKU) }
-                )
-                BackendTab(
-                    modifier = Modifier.weight(1f),
-                    title = "Root",
-                    caption = "Magisk · KernelSU · APatch",
-                    selected = status.selectedBackend == Backend.ROOT,
-                    onClick = { vm.setBackend(Backend.ROOT) }
-                )
-            }
+            Text(
+                text = "Setup",
+                style = MaterialTheme.typography.headlineMedium,
+                color = colors.onSurface
+            )
+            Text(
+                text = "Latch uses Shizuku or root to lock apps and hide the system bars.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant
+            )
 
             Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = Card,
-                border = BorderStroke(1.dp, if (status.privilegeReady) Mint.copy(alpha = 0.45f) else CardStroke),
+                shape = RoundedCornerShape(24.dp),
+                color = colors.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(Modifier.padding(15.dp)) {
+                Row(
+                    modifier = Modifier.padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    BackendTab(
+                        modifier = Modifier.weight(1f),
+                        title = "Shizuku",
+                        caption = "No root needed",
+                        selected = status.selectedBackend == Backend.SHIZUKU,
+                        onClick = { vm.setBackend(Backend.SHIZUKU) }
+                    )
+                    BackendTab(
+                        modifier = Modifier.weight(1f),
+                        title = "Root",
+                        caption = "Superuser access",
+                        selected = status.selectedBackend == Backend.ROOT,
+                        onClick = { vm.setBackend(Backend.ROOT) }
+                    )
+                }
+            }
+
+            OneUiCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             Modifier
-                                .size(8.dp)
+                                .size(10.dp)
                                 .clip(CircleShape)
-                                .background(if (status.privilegeReady) Mint else Amber)
+                                .background(if (status.privilegeReady) colors.latchSuccess else colors.primary)
                         )
-                        Spacer(Modifier.width(9.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "${status.selectedBackend.title} helper",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.onSurface
+                            )
+                            Text(
+                                text = if (status.privilegeReady) "Connected" else "Needs attention",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (status.privilegeReady) colors.latchSuccess else colors.primary
+                            )
+                        }
+                    }
+                    if (status.privilegeDetail.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "${status.selectedBackend.title} helper",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Cream
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = if (status.privilegeReady) "CONNECTED" else "NEEDS ATTENTION",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color = if (status.privilegeReady) Mint else AmberLight
+                            text = status.privilegeDetail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = status.privilegeDetail,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-                        color = Muted
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Row(
+                    Spacer(Modifier.height(12.dp))
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (status.selectedBackend == Backend.SHIZUKU) {
-                            SmallAction(label = "Open Shizuku", primary = false, onClick = vm::openShizuku)
+                            OneUiSmallButton(label = "Open Shizuku", onClick = vm::openShizuku)
                             if (status.shizukuBinderAlive && !status.shizukuGranted) {
-                                SmallAction(label = "Grant access", primary = true, onClick = vm::requestShizukuPermission)
+                                OneUiSmallButton(
+                                    label = "Grant access",
+                                    onClick = vm::requestShizukuPermission,
+                                    primary = true
+                                )
                             }
                         } else {
-                            SmallAction(label = "Check root", primary = true, onClick = { vm.checkPrivileges(true) })
+                            OneUiSmallButton(
+                                label = "Check root",
+                                onClick = { vm.checkPrivileges(true) },
+                                primary = true
+                            )
                         }
-                        SmallAction(label = "Recheck", primary = false, onClick = { vm.checkPrivileges(true) })
+                        OneUiSmallButton(label = "Recheck", onClick = { vm.checkPrivileges(true) })
                     }
                     if (status.selectedBackend == Backend.SHIZUKU && !status.shizukuInstalled) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         Text(
-                            "Shizuku is not installed yet. Install it, start it from Wireless debugging, then tap Recheck.",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
-                            color = AmberLight
+                            text = "Install Shizuku, start it from Wireless debugging, then tap Recheck.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant
                         )
                     } else if (status.selectedBackend == Backend.SHIZUKU && !status.shizukuBinderAlive) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         Text(
-                            "Shizuku is not running. Open Shizuku, start it from Wireless debugging, then tap Recheck.",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
-                            color = AmberLight
+                            text = "Shizuku is not running. Open it, start it from Wireless debugging, then tap Recheck.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant
                         )
                     }
                 }
             }
 
-            Button(
+            OneUiPrimaryButton(
+                text = if (state.busy) "Setting things up…" else "Set it up for me",
                 onClick = vm::runAutoSetup,
                 enabled = status.privilegeReady && !state.busy,
-                shape = RoundedCornerShape(19.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Amber,
-                    contentColor = Ink,
-                    disabledContainerColor = CardHi,
-                    disabledContentColor = Muted
-                ),
-                contentPadding = PaddingValues(horizontal = 18.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-            ) {
-                if (state.busy) {
-                    CircularProgressIndicator(Modifier.size(18.dp), color = Ink, strokeWidth = 2.dp)
-                    Spacer(Modifier.width(9.dp))
-                }
-                Text(
-                    text = if (state.busy) "Setting things up…" else "Set it up for me",
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                )
-            }
+                loading = state.busy,
+                modifier = Modifier.fillMaxWidth()
+            )
             Text(
                 text = if (status.privilegeReady) {
-                    "Turns on Latch Guard, the notification watch, and phone + alert permissions. It never removes another accessibility service."
+                    "Turns on Latch Guard, notification watch and phone permissions. It never turns off other accessibility services."
                 } else {
-                    "Connect Shizuku or root above to unlock one-tap setup."
+                    "Connect Shizuku or root to use one-tap setup."
                 },
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
-                color = Muted,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChecklistRow(
-                    ready = status.privilegeReady,
-                    title = "Privileged helper",
-                    caption = if (status.privilegeReady) {
-                        "${status.selectedBackend.title} is ready to pin apps and seal system bars"
-                    } else {
-                        "Shizuku or root is required for pinning and system-bar control"
-                    },
-                    actionLabel = null,
-                    onAction = {}
-                )
-                ChecklistRow(
-                    ready = status.accessibilityReady,
-                    title = "Latch Guard",
-                    caption = when {
-                        status.accessibilityReady -> "Reads Vol ↑ + Vol ↓, filters hardware nav keys, draws the exit sheet"
-                        status.accessibilitySettingOn -> "Switched on · waiting for Android to bind the guard"
-                        else -> "Accessibility service for the combo, hardware keys and exit sheet"
-                    },
-                    actionLabel = if (status.accessibilityReady) null else "Open",
-                    onAction = vm::openAccessibilitySettings
-                )
-                ChecklistRow(
-                    ready = status.notificationAccess,
-                    title = "Notification watch",
-                    caption = "Ends the session for calls, alarms and alerts from your wake-up apps",
-                    actionLabel = if (status.notificationAccess) null else "Open",
-                    onAction = vm::openNotificationAccessSettings
-                )
-                ChecklistRow(
-                    ready = status.permissionsReady,
-                    title = "Phone state + alerts",
-                    caption = "Detects incoming calls instantly and shows the live guard status",
-                    actionLabel = if (status.permissionsReady) null else "Allow",
-                    onAction = onRequestRuntimePermissions
-                )
-            }
-
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = Color(0xFF1D2E2A),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(15.dp)) {
-                    Text("ONE UI NOTES", style = MaterialTheme.typography.labelSmall, color = Mint)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Start Shizuku through Wireless debugging or root. Keep “Pin windows” allowed in Settings › Security so Latch can lock the app. The guard re-pins automatically if One UI drops the lock.",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp),
-                        color = CreamDim
+            OneUiCard(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    ChecklistRow(
+                        ready = status.privilegeReady,
+                        title = "Privileged helper",
+                        caption = if (status.privilegeReady) "" else "${status.selectedBackend.title} is required",
+                        actionLabel = null,
+                        onAction = {}
+                    )
+                    OneUiDivider()
+                    ChecklistRow(
+                        ready = status.accessibilityReady,
+                        title = "Latch Guard",
+                        caption = when {
+                            status.accessibilityReady -> ""
+                            status.accessibilitySettingOn -> "Waiting for Android to connect"
+                            else -> "For the exit combo and exit sheet"
+                        },
+                        actionLabel = if (status.accessibilityReady) null else "Open",
+                        onAction = vm::openAccessibilitySettings
+                    )
+                    OneUiDivider()
+                    ChecklistRow(
+                        ready = status.notificationAccess,
+                        title = "Notification watch",
+                        caption = if (status.notificationAccess) "" else "Ends sessions for calls and alerts",
+                        actionLabel = if (status.notificationAccess) null else "Open",
+                        onAction = vm::openNotificationAccessSettings
+                    )
+                    OneUiDivider()
+                    ChecklistRow(
+                        ready = status.permissionsReady,
+                        title = "Phone state + notifications",
+                        caption = if (status.permissionsReady) "" else "Needed to detect calls",
+                        actionLabel = if (status.permissionsReady) null else "Allow",
+                        onAction = onRequestRuntimePermissions
                     )
                 }
             }
 
-            Text(
-                text = "Open setup guide",
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
-                color = AmberLight,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable(onClick = vm::openOnboarding)
-                    .padding(vertical = 10.dp)
-            )
+            OneUiCard(
+                modifier = Modifier.fillMaxWidth(),
+                color = colors.surfaceContainerLow
+            ) {
+                Text(
+                    text = "Keep Pin windows allowed in Settings › Security so Latch can lock apps.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                )
+            }
 
-            Text(
+            OneUiTextButton(
+                text = "Open setup guide",
+                onClick = vm::openOnboarding,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OneUiPrimaryButton(
                 text = "Done",
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
-                color = Cream,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Card)
-                    .border(1.dp, CardStroke, RoundedCornerShape(18.dp))
-                    .clickable(onClick = vm::closeSetup)
-                    .padding(vertical = 15.dp)
+                onClick = vm::closeSetup,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
@@ -315,45 +288,29 @@ private fun BackendTab(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+    val selectedColor = if (colors.isNight) colors.surfaceContainerHighest else colors.surface
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(17.dp),
-        color = if (selected) Amber else Color.Transparent,
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) selectedColor else Color.Transparent,
         modifier = modifier.semantics { stateDescription = if (selected) "Selected" else "Not selected" }
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 11.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
-                color = if (selected) Ink else Cream
+                style = MaterialTheme.typography.titleMedium,
+                color = if (selected) colors.onSurface else colors.onSurfaceVariant
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(1.dp))
             Text(
                 text = caption,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp, lineHeight = 14.sp),
-                color = if (selected) Ink.copy(alpha = 0.72f) else Muted,
-                maxLines = 2
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-    }
-}
-
-@Composable
-private fun SmallAction(label: String, primary: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(13.dp),
-        color = if (primary) Amber else AmberWash,
-        border = if (primary) null else BorderStroke(1.dp, Amber.copy(alpha = 0.35f))
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-            color = if (primary) Ink else AmberLight,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
-        )
     }
 }
 
@@ -365,58 +322,50 @@ fun ChecklistRow(
     actionLabel: String?,
     onAction: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(19.dp),
-        color = Card,
-        border = BorderStroke(1.dp, if (ready) Mint.copy(alpha = 0.28f) else CardStroke),
-        modifier = Modifier.fillMaxWidth()
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(if (ready) colors.latchSuccessContainer else colors.surfaceContainerHigh),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(if (ready) MintDeep else CardHi)
-                    .border(1.dp, if (ready) Mint.copy(alpha = 0.55f) else CardStroke, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                if (ready) {
-                    Text("✓", style = MaterialTheme.typography.labelMedium, color = Mint)
-                } else {
-                    Box(
-                        Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(Amber)
-                    )
-                }
+            if (ready) {
+                CheckIcon(tint = colors.latchSuccess, size = 17.dp)
+            } else {
+                Box(
+                    Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(colors.primary)
+                )
             }
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp), color = Cream)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                color = colors.onSurface
+            )
+            if (caption.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    caption,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 15.5.sp),
-                    color = Muted
+                    text = caption,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant
                 )
             }
-            if (actionLabel != null) {
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                    color = AmberLight,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(AmberWash)
-                        .clickable(onClick = onAction)
-                        .padding(horizontal = 11.dp, vertical = 8.dp)
-                )
-            }
+        }
+        if (actionLabel != null) {
+            Spacer(Modifier.width(8.dp))
+            OneUiSmallButton(label = actionLabel, onClick = onAction, primary = true)
         }
     }
 }
@@ -431,6 +380,7 @@ fun AppPickerSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colors = MaterialTheme.colorScheme
     var query by remember { mutableStateOf("") }
     val filtered = remember(query, apps) {
         val q = query.trim().lowercase()
@@ -441,10 +391,11 @@ fun AppPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = InkLift,
-        contentColor = Cream,
-        scrimColor = Color(0xCC020606),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = MutedDim) }
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.surface,
+        contentColor = colors.onSurface,
+        scrimColor = colors.scrim.copy(alpha = 0.42f),
+        dragHandle = { OneUiDragHandle() }
     ) {
         Column(
             modifier = Modifier
@@ -454,75 +405,123 @@ fun AppPickerSheet(
                 .navigationBarsPadding()
                 .imePadding()
         ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) {
-                    Text("PICK AN APP", style = MaterialTheme.typography.labelSmall, color = AmberLight)
-                    Spacer(Modifier.height(5.dp))
-                    Text("What should stay on screen?", style = MaterialTheme.typography.headlineMedium, color = Cream)
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "×",
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp),
-                    color = Muted,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onDismiss)
-                        .padding(horizontal = 10.dp, vertical = 2.dp)
-                        .semantics { contentDescription = "Close app picker" }
+                    text = "Choose an app",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                OneUiCloseButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.semantics { contentDescription = "Close app picker" }
                 )
             }
-            Spacer(Modifier.height(13.dp))
-            BasicTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                textStyle = TextStyle(color = Cream, fontSize = 15.sp),
-                cursorBrush = SolidColor(Amber),
+            Spacer(Modifier.height(14.dp))
+            Surface(
+                shape = CircleShape,
+                color = colors.surfaceContainerHigh,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Card)
-                    .border(1.dp, CardStroke, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
-                decorationBox = { inner ->
-                    Box {
+                    .height(50.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Canvas(Modifier.size(18.dp)) {
+                        val stroke = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                        drawCircle(
+                            color = colors.onSurfaceVariant,
+                            radius = size.minDimension * 0.33f,
+                            center = Offset(size.width * 0.42f, size.height * 0.42f),
+                            style = stroke
+                        )
+                        drawLine(
+                            color = colors.onSurfaceVariant,
+                            start = Offset(size.width * 0.66f, size.height * 0.66f),
+                            end = Offset(size.width * 0.92f, size.height * 0.92f),
+                            strokeWidth = stroke.width,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Box(Modifier.weight(1f)) {
                         if (query.isEmpty()) {
-                            Text("Search apps", style = MaterialTheme.typography.bodyLarge, color = MutedDim)
+                            Text(
+                                text = "Search apps",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.onSurfaceVariant
+                            )
                         }
-                        inner()
+                        BasicTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+                            cursorBrush = SolidColor(colors.primary),
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
-            )
+            }
             Spacer(Modifier.height(12.dp))
             when {
                 loading && apps.isEmpty() -> {
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Amber, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = colors.primary,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(28.dp)
+                        )
                     }
                 }
                 filtered.isEmpty() -> {
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
                         Text(
-                            text = if (apps.isEmpty()) "No launchable apps found." else "No app matches “${query.trim()}”.",
+                            text = if (apps.isEmpty()) "No apps found" else "No matches for “${query.trim()}”",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Muted,
+                            color = colors.onSurfaceVariant,
                             modifier = Modifier.padding(top = 28.dp)
                         )
                     }
                 }
                 else -> {
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        contentPadding = PaddingValues(bottom = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(bottom = 18.dp)
                     ) {
-                        items(filtered, key = { it.packageName }) { app ->
-                            AppRow(
-                                app = app,
-                                selected = app.packageName == selectedPackage,
-                                trailing = if (app.packageName == selectedPackage) "SELECTED" else null,
-                                onClick = { onPick(app) }
-                            )
+                        itemsIndexed(filtered, key = { _, app -> app.packageName }) { index, app ->
+                            Column {
+                                val shape = RoundedCornerShape(
+                                    topStart = if (index == 0) 24.dp else 0.dp,
+                                    topEnd = if (index == 0) 24.dp else 0.dp,
+                                    bottomStart = if (index == filtered.lastIndex) 24.dp else 0.dp,
+                                    bottomEnd = if (index == filtered.lastIndex) 24.dp else 0.dp
+                                )
+                                AppRow(
+                                    app = app,
+                                    selected = app.packageName == selectedPackage,
+                                    shape = shape,
+                                    onClick = { onPick(app) }
+                                )
+                                if (index < filtered.lastIndex) OneUiDivider(startIndent = 64.dp)
+                            }
                         }
                     }
                 }
@@ -540,13 +539,15 @@ fun PrioritySheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colors = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = InkLift,
-        contentColor = Cream,
-        scrimColor = Color(0xCC020606),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = MutedDim) }
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.surface,
+        contentColor = colors.onSurface,
+        scrimColor = colors.scrim.copy(alpha = 0.42f),
+        dragHandle = { OneUiDragHandle() }
     ) {
         Column(
             modifier = Modifier
@@ -555,116 +556,82 @@ fun PrioritySheet(
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
         ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) {
-                    Text("WAKE-UP APPS", style = MaterialTheme.typography.labelSmall, color = AmberLight)
-                    Spacer(Modifier.height(5.dp))
-                    Text("Who may interrupt?", style = MaterialTheme.typography.headlineMedium, color = Cream)
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "×",
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp),
-                    color = Muted,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onDismiss)
-                        .padding(horizontal = 10.dp, vertical = 2.dp)
-                        .semantics { contentDescription = "Close priority apps" }
+                    text = "Wake-up apps",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                OneUiCloseButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.semantics { contentDescription = "Close wake-up apps" }
                 )
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Calls and alarms always end a session. Pick any other apps whose alerts should unlock Latch so you can respond.",
+                text = "Calls and alarms always end a session. Pick apps whose alerts should end it too.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Muted
+                color = colors.onSurfaceVariant
             )
-            Spacer(Modifier.height(12.dp))
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = AmberWash,
-                border = BorderStroke(1.dp, Amber.copy(alpha = 0.3f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "${selected.size} wake-up app${if (selected.size == 1) "" else "s"} selected · calls and alarms are always included",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                    color = AmberLight,
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp)
-                )
-            }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(bottom = 8.dp)
             ) {
-                items(apps, key = { it.packageName }) { app ->
+                itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
                     val isSelected = app.packageName in selected
-                    Surface(
-                        onClick = { onToggle(app.packageName) },
-                        shape = RoundedCornerShape(18.dp),
-                        color = if (isSelected) AmberWash.copy(alpha = 0.75f) else Card,
-                        border = BorderStroke(1.dp, if (isSelected) Amber.copy(alpha = 0.55f) else CardStroke),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics {
-                                role = Role.Checkbox
-                                stateDescription = if (isSelected) "Selected" else "Not selected"
-                            }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    Column {
+                        val shape = RoundedCornerShape(
+                            topStart = if (index == 0) 24.dp else 0.dp,
+                            topEnd = if (index == 0) 24.dp else 0.dp,
+                            bottomStart = if (index == apps.lastIndex) 24.dp else 0.dp,
+                            bottomEnd = if (index == apps.lastIndex) 24.dp else 0.dp
+                        )
+                        Surface(
+                            onClick = { onToggle(app.packageName) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics {
+                                    role = Role.Switch
+                                    stateDescription = if (isSelected) "On" else "Off"
+                                },
+                            shape = shape,
+                            color = colors.surface
                         ) {
-                            AppAvatar(app.packageName, app.label, 40.dp, 13.dp)
-                            Spacer(Modifier.width(11.dp))
-                            Column(Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AppAvatar(app.packageName, app.label, 42.dp, 14.dp)
+                                Spacer(Modifier.width(12.dp))
                                 Text(
                                     text = app.label,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = Cream,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp),
+                                    color = colors.onSurface,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                Text(
-                                    text = app.packageName,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp),
-                                    color = MutedDim,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(25.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(if (isSelected) Mint else Color.Transparent)
-                                    .border(1.5.dp, if (isSelected) Mint else CardStroke, RoundedCornerShape(9.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isSelected) {
-                                    Text("✓", style = MaterialTheme.typography.labelMedium, color = Ink)
-                                }
+                                Spacer(Modifier.width(8.dp))
+                                OneUiSwitch(checked = isSelected, onCheckedChange = null)
                             }
                         }
+                        if (index < apps.lastIndex) OneUiDivider(startIndent = 62.dp)
                     }
                 }
             }
-            Surface(
+            Spacer(Modifier.height(8.dp))
+            OneUiPrimaryButton(
+                text = "Done",
                 onClick = onDismiss,
-                shape = RoundedCornerShape(18.dp),
-                color = Amber,
-                modifier = Modifier.fillMaxWidth().height(52.dp)
-            ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        "Done",
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
-                        color = Ink
-                    )
-                }
-            }
+                modifier = Modifier.fillMaxWidth(),
+                height = 54.dp
+            )
             Spacer(Modifier.height(12.dp))
         }
     }
@@ -674,45 +641,35 @@ fun PrioritySheet(
 private fun AppRow(
     app: AppEntry,
     selected: Boolean,
-    trailing: String?,
+    shape: RoundedCornerShape,
     onClick: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = if (selected) AmberWash.copy(alpha = 0.75f) else Card,
-        border = BorderStroke(1.dp, if (selected) Amber.copy(alpha = 0.55f) else CardStroke),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { stateDescription = if (selected) "Selected" else "Not selected" },
+        shape = shape,
+        color = colors.surface
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AppAvatar(app.packageName, app.label, 42.dp, 13.dp)
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = app.label,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.5.sp),
-                    color = Cream,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = app.packageName,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.5.sp),
-                    color = MutedDim,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (trailing != null) {
+            AppAvatar(app.packageName, app.label, 44.dp, 14.dp)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = app.label,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp),
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (selected) {
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    trailing,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
-                    color = AmberLight
-                )
+                CheckIcon(tint = colors.primary, size = 18.dp)
             }
         }
     }

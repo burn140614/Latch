@@ -282,63 +282,65 @@ class LatchAccessibilityService : AccessibilityService() {
 
     private fun buildShieldView(): View {
         val ctx = this
+        val palette = overlayPalette(ctx)
         val root = object : FrameLayout(ctx) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) return true
                 return super.dispatchKeyEvent(event)
             }
         }
-        root.setBackgroundColor(Color.parseColor("#F30C1514"))
+        root.setBackgroundColor(palette.background)
         root.isClickable = true
         root.setOnTouchListener { _, _ -> true }
 
         val column = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(30), dp(30), dp(30), dp(30))
+            setPadding(dp(32), dp(32), dp(32), dp(32))
         }
-        column.addView(LatchGlyphView(ctx, 120))
+        column.addView(LatchBadgeView(ctx, 104, palette))
         column.addView(TextView(ctx).apply {
-            text = "Touch is resting"
-            setTextColor(Color.parseColor("#F4ECDF"))
-            textSize = 28f
-            typeface = OverlayType.serifBold
+            text = "Touch lock is on"
+            setTextColor(palette.text)
+            textSize = 26f
+            typeface = OverlayType.sansBold
             gravity = Gravity.CENTER
-            setPadding(0, dp(18), 0, 0)
+            setPadding(0, dp(22), 0, 0)
         })
         column.addView(TextView(ctx).apply {
-            text = "Every touch stays ignored until you release it. Your session keeps running underneath."
-            setTextColor(Color.parseColor("#B9C4BE"))
-            textSize = 14.5f
+            text = "Touches are ignored while the session runs."
+            setTextColor(palette.textSecondary)
+            textSize = 15f
             typeface = OverlayType.sans
             gravity = Gravity.CENTER
             setLineSpacing(dp(3).toFloat(), 1f)
-            setPadding(dp(10), dp(8), dp(10), 0)
+            setPadding(0, dp(8), 0, 0)
         })
         val pill = TextView(ctx).apply {
-            text = "VOL ↑  +  VOL ↓"
-            setTextColor(Color.parseColor("#FF9A68"))
-            textSize = 13f
+            text = "Vol ↑  +  Vol ↓"
+            setTextColor(palette.onPrimarySoft)
+            textSize = 15f
             typeface = OverlayType.sansBold
-            letterSpacing = 0.12f
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                setColor(Color.TRANSPARENT)
-                cornerRadius = dp(24).toFloat()
-                setStroke(dp(1.2f).coerceAtLeast(1), Color.parseColor("#66FF7A3D"))
+                setColor(palette.primarySoft)
+                cornerRadius = dp(26).toFloat()
             }
+            setPadding(dp(22), 0, dp(22), 0)
         }
-        column.addView(pill, LinearLayout.LayoutParams(dp(190), dp(46)).apply {
-            topMargin = dp(22)
+        column.addView(pill, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(46)
+        ).apply {
+            topMargin = dp(24)
         })
         column.addView(TextView(ctx).apply {
-            text = "Hold both keys for a moment to open the exit sheet."
-            setTextColor(Color.parseColor("#7F8F88"))
-            textSize = 12.5f
+            text = "Hold both keys to open the exit sheet."
+            setTextColor(palette.textSecondary)
+            textSize = 13f
             typeface = OverlayType.sansMedium
             gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, 0)
+            setPadding(0, dp(12), 0, 0)
         })
         root.addView(column, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,

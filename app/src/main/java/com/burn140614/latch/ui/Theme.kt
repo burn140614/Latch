@@ -1,154 +1,207 @@
 package com.burn140614.latch.ui
 
-import android.content.res.Configuration
+import android.app.Activity
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 
-val Ink = Color(0xFF0C1514)
-val InkDeep = Color(0xFF08110F)
-val InkLift = Color(0xFF10201D)
-val Card = Color(0xFF152623)
-val CardHi = Color(0xFF1B302B)
-val CardStroke = Color(0xFF29413A)
-val Cream = Color(0xFFF4ECDF)
-val CreamDim = Color(0xFFD7DCD3)
-val Muted = Color(0xFF93A49D)
-val MutedDim = Color(0xFF6F827A)
-val Amber = Color(0xFFFF7A3D)
-val AmberLight = Color(0xFFFFA06F)
-val AmberDeep = Color(0xFFB6411C)
-val AmberWash = Color(0xFF3B251A)
-val Mint = Color(0xFF8FD8C0)
-val MintDeep = Color(0xFF1E5D4E)
-val Coral = Color(0xFFFF8C66)
-val CoralDeep = Color(0xFFD24E2B)
-val Paper = Color(0xFFF6EFE3)
-val PaperInk = Color(0xFF16201D)
-val PaperMuted = Color(0xFF66736D)
+private val LightColors = lightColorScheme(
+    primary = Color(0xFF0670E8),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDCEBFF),
+    onPrimaryContainer = Color(0xFF00315F),
+    secondary = Color(0xFF4F6076),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE3E8F0),
+    onSecondaryContainer = Color(0xFF1B2738),
+    tertiary = Color(0xFF0C8A4C),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFDDF5E7),
+    onTertiaryContainer = Color(0xFF075C33),
+    background = Color(0xFFF2F4F7),
+    onBackground = Color(0xFF111214),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF111214),
+    surfaceVariant = Color(0xFFEEF0F4),
+    onSurfaceVariant = Color(0xFF5F6570),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF7F8FA),
+    surfaceContainer = Color(0xFFF2F4F7),
+    surfaceContainerHigh = Color(0xFFE9ECF1),
+    surfaceContainerHighest = Color(0xFFE1E5EB),
+    outline = Color(0xFF8A909A),
+    outlineVariant = Color(0xFFE3E6EB),
+    error = Color(0xFFD93036),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFE0E0),
+    onErrorContainer = Color(0xFF5F0A0E),
+    scrim = Color(0xFF000000),
+    inverseSurface = Color(0xFF2B2C30),
+    inverseOnSurface = Color(0xFFF5F5F5),
+    inversePrimary = Color(0xFF9CC7FF)
+)
 
-private val LatchColors = darkColorScheme(
-    primary = Amber,
-    onPrimary = Ink,
-    primaryContainer = AmberWash,
-    onPrimaryContainer = Cream,
-    secondary = Mint,
-    onSecondary = Ink,
-    background = Ink,
-    onBackground = Cream,
-    surface = Card,
-    onSurface = Cream,
-    surfaceVariant = CardHi,
-    onSurfaceVariant = CreamDim,
-    outline = CardStroke,
-    error = Coral,
-    onError = Ink
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFF3B8CFF),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF17335A),
+    onPrimaryContainer = Color(0xFFD6E6FF),
+    secondary = Color(0xFFA9BAD0),
+    onSecondary = Color(0xFF172536),
+    secondaryContainer = Color(0xFF2A3442),
+    onSecondaryContainer = Color(0xFFDCE5F2),
+    tertiary = Color(0xFF52CF8E),
+    onTertiary = Color(0xFF00391F),
+    tertiaryContainer = Color(0xFF123C26),
+    onTertiaryContainer = Color(0xFFA6EDC4),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFF4F4F5),
+    surface = Color(0xFF1C1C1E),
+    onSurface = Color(0xFFF4F4F5),
+    surfaceVariant = Color(0xFF2C2C2E),
+    onSurfaceVariant = Color(0xFFAEAEB2),
+    surfaceContainerLowest = Color(0xFF0B0B0C),
+    surfaceContainerLow = Color(0xFF171719),
+    surfaceContainer = Color(0xFF1C1C1E),
+    surfaceContainerHigh = Color(0xFF252528),
+    surfaceContainerHighest = Color(0xFF303033),
+    outline = Color(0xFF8E8E93),
+    outlineVariant = Color(0xFF38383A),
+    error = Color(0xFFFF6B6E),
+    onError = Color(0xFF3B0909),
+    errorContainer = Color(0xFF4A1416),
+    onErrorContainer = Color(0xFFFFDADA),
+    scrim = Color(0xFF000000),
+    inverseSurface = Color(0xFFE6E6E9),
+    inverseOnSurface = Color(0xFF1A1A1C),
+    inversePrimary = Color(0xFF0670E8)
 )
 
 val LatchTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 34.sp,
-        lineHeight = 37.sp,
-        letterSpacing = (-0.6).sp
+        lineHeight = 40.sp,
+        letterSpacing = (-0.5).sp
     ),
     headlineLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 29.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.4).sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 25.sp,
-        lineHeight = 29.sp,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
         letterSpacing = (-0.3).sp
     ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
+    headlineMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 21.sp,
-        lineHeight = 25.sp
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.2).sp
+    ),
+    titleLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        lineHeight = 26.sp
     ),
     titleMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 16.sp,
+        lineHeight = 22.sp
+    ),
+    titleSmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 24.sp
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 21.sp
+    ),
+    bodySmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 13.sp,
+        lineHeight = 19.sp
+    ),
+    labelLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 20.sp
     ),
-    titleSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 13.sp,
-        lineHeight = 17.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.5.sp,
-        lineHeight = 19.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 17.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.2.sp
-    ),
     labelMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.2.sp
+        fontWeight = FontWeight.Medium,
+        fontSize = 13.sp,
+        lineHeight = 18.sp
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 10.sp,
-        lineHeight = 13.sp,
-        letterSpacing = 1.3.sp
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
     )
 )
 
+val androidx.compose.material3.ColorScheme.isNight: Boolean
+    get() = background.luminance() < 0.5f
+
+val androidx.compose.material3.ColorScheme.latchSuccess: Color
+    get() = if (isNight) Color(0xFF52CF8E) else Color(0xFF0C8A4C)
+
+val androidx.compose.material3.ColorScheme.latchSuccessContainer: Color
+    get() = if (isNight) Color(0xFF123C26) else Color(0xFFDDF5E7)
+
+val androidx.compose.material3.ColorScheme.latchOnSuccessContainer: Color
+    get() = if (isNight) Color(0xFFA6EDC4) else Color(0xFF075C33)
+
+val androidx.compose.material3.ColorScheme.latchSwitchTrackOff: Color
+    get() = if (isNight) Color(0xFF3A3A3C) else Color(0xFFD5D8DE)
+
+val androidx.compose.material3.ColorScheme.latchSwitchThumbOff: Color
+    get() = if (isNight) Color(0xFFE5E5EA) else Color(0xFFFFFFFF)
+
 @Composable
 fun LatchTheme(content: @Composable () -> Unit) {
-    val configuration = LocalConfiguration.current
-    // Latch is always dark. Tell Compose so Material's modal sheets pick dark system bars too.
-    val darkConfiguration = remember(configuration) {
-        Configuration(configuration).apply {
-            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
+    val dark = isSystemInDarkTheme()
+    val colors = if (dark) DarkColors else LightColors
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
         }
     }
-    CompositionLocalProvider(LocalConfiguration provides darkConfiguration) {
-        MaterialTheme(
-            colorScheme = LatchColors,
-            typography = LatchTypography,
-            content = content
-        )
-    }
+    MaterialTheme(
+        colorScheme = colors,
+        typography = LatchTypography,
+        content = content
+    )
 }

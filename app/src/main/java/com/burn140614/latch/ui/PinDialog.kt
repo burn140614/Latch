@@ -8,11 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -27,9 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -44,6 +46,7 @@ fun PinDialog(
     onRemove: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     var step by remember { mutableStateOf(0) }
     var firstPin by remember { mutableStateOf("") }
     var entered by remember { mutableStateOf("") }
@@ -75,75 +78,70 @@ fun PinDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = Paper,
-            contentColor = PaperInk,
+            shape = RoundedCornerShape(30.dp),
+            color = colors.surface,
+            contentColor = colors.onSurface,
             modifier = Modifier
-                .fillMaxWidth()
                 .padding(horizontal = 22.dp)
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 22.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(verticalAlignment = Alignment.Top) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "EXIT PASSCODE",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AmberDeep
+                            text = when {
+                                step == 1 -> "Confirm passcode"
+                                hasPin -> "Change passcode"
+                                else -> "Set passcode"
+                            },
+                            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 22.sp),
+                            color = colors.onSurface
                         )
-                        Spacer(Modifier.height(5.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = if (step == 0) {
-                                if (hasPin) "Change your code" else "Set a 4-digit code"
-                            } else "Type it once more",
-                            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 23.sp),
-                            color = PaperInk
+                                "Enter a 4-digit code to leave a session."
+                            } else {
+                                "Enter the same 4 digits again."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant
                         )
                     }
-                    Text(
-                        text = "×",
-                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 25.sp),
-                        color = PaperMuted,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable(onClick = onDismiss)
-                            .padding(horizontal = 9.dp, vertical = 1.dp)
-                            .semantics { contentDescription = "Close passcode dialog" }
+                    Spacer(Modifier.width(8.dp))
+                    OneUiCloseButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.semantics { contentDescription = "Close passcode dialog" }
                     )
                 }
-                Spacer(Modifier.height(7.dp))
-                Text(
-                    text = if (step == 0) {
-                        "You will enter this code after holding Vol ↑ + Vol ↓ to leave a session."
-                    } else {
-                        "Enter the same four digits to confirm."
-                    },
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                    color = PaperMuted
-                )
                 Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     repeat(4) { index ->
                         val filled = index < entered.length
                         Box(
                             modifier = Modifier
-                                .size(15.dp)
+                                .size(14.dp)
                                 .clip(CircleShape)
                                 .background(
                                     when {
-                                        error && step == 0 -> CoralDeep
-                                        filled -> PaperInk
+                                        error && step == 0 -> colors.error
+                                        filled -> colors.primary
                                         else -> Color.Transparent
                                     }
                                 )
                                 .border(
-                                    width = 1.5.dp,
+                                    width = 1.6.dp,
                                     color = when {
-                                        error && step == 0 -> CoralDeep
-                                        filled -> PaperInk
-                                        else -> Color(0xFFB5AA98)
+                                        error && step == 0 -> colors.error
+                                        filled -> colors.primary
+                                        else -> colors.outline
                                     },
                                     shape = CircleShape
                                 )
@@ -151,11 +149,11 @@ fun PinDialog(
                     }
                 }
                 if (error) {
-                    Spacer(Modifier.height(9.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(
-                        "Those digits did not match. Start again.",
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                        color = CoralDeep,
+                        text = "The codes did not match. Try again.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.error,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -167,21 +165,17 @@ fun PinDialog(
                     listOf("", "0", "⌫")
                 )
                 rows.forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
                         row.forEach { key ->
                             if (key.isEmpty()) {
-                                Spacer(Modifier.weight(1f).height(52.dp))
+                                Spacer(Modifier.weight(1f).height(58.dp))
                             } else {
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(52.dp)
-                                        .clip(RoundedCornerShape(15.dp))
-                                        .background(if (key == "⌫") Color.Transparent else Color(0x0D16201D))
-                                        .clickable {
+                                        .height(58.dp)
+                                        .clip(CircleShape)
+                                        .clickable(role = Role.Button) {
                                             if (key == "⌫") {
                                                 entered = entered.dropLast(1)
                                                 error = false
@@ -189,44 +183,36 @@ fun PinDialog(
                                                 pressDigit(key)
                                             }
                                         }
-                                        .then(
-                                            if (key == "⌫") Modifier.semantics { contentDescription = "Backspace" }
-                                            else Modifier
-                                        ),
+                                        .semantics {
+                                            contentDescription = if (key == "⌫") "Backspace" else "Digit $key"
+                                        },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = key,
-                                        fontFamily = if (key == "⌫") FontFamily.SansSerif else FontFamily.Serif,
-                                        fontWeight = if (key == "⌫") FontWeight.Normal else FontWeight.Bold,
-                                        fontSize = 23.sp,
-                                        color = if (key == "⌫") PaperMuted else PaperInk
+                                        style = MaterialTheme.typography.headlineMedium.copy(
+                                            fontSize = if (key == "⌫") 21.sp else 27.sp,
+                                            fontWeight = if (key == "⌫") FontWeight.Normal else FontWeight.Medium
+                                        ),
+                                        color = if (key == "⌫") colors.onSurfaceVariant else colors.onSurface
                                     )
                                 }
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
                 if (hasPin) {
-                    Text(
-                        text = "Remove current passcode",
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp),
-                        color = CoralDeep,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClick = onRemove)
-                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                    Spacer(Modifier.height(4.dp))
+                    OneUiTextButton(
+                        text = "Remove passcode",
+                        onClick = onRemove,
+                        color = colors.error
                     )
                 }
-                Text(
+                OneUiTextButton(
                     text = "Cancel",
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
-                    color = PaperMuted,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClick = onDismiss)
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                    onClick = onDismiss,
+                    color = colors.onSurfaceVariant
                 )
             }
         }

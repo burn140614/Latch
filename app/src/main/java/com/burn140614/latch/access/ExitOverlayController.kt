@@ -1,14 +1,12 @@
 package com.burn140614.latch.access
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.text.InputFilter
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -38,6 +36,7 @@ class ExitOverlayController(
     private val density = service.resources.displayMetrics.density
     private val wm = service.getSystemService(WindowManager::class.java)
     private val main = Handler(Looper.getMainLooper())
+    private val palette = overlayPalette(service)
 
     private var root: View? = null
     private var closed = false
@@ -47,18 +46,11 @@ class ExitOverlayController(
     private var card: LinearLayout? = null
     private var errorState = false
 
-    private val ink = Color.parseColor("#0C1514")
-    private val cream = Color.parseColor("#F6EFE3")
-    private val amber = Color.parseColor("#FF7A3D")
-    private val amberDeep = Color.parseColor("#B6411C")
-    private val subtleInk = Color.parseColor("#5E6A64")
-    private val emptyDot = Color.parseColor("#BDB3A3")
-
     fun show() {
         if (closed || root != null) return
         val ctx = service
         val rootView = OverlayRootView(ctx) { dismiss() }
-        rootView.setBackgroundColor(Color.parseColor("#EA0C1514"))
+        rootView.setBackgroundColor(palette.scrim)
         rootView.isClickable = true
 
         val scroll = ScrollView(ctx).apply {
@@ -66,7 +58,7 @@ class ExitOverlayController(
             clipToPadding = false
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
-            setPadding(dp(18), dp(10), dp(18), dp(18))
+            setPadding(dp(18), dp(14), dp(18), dp(18))
         }
         val center = FrameLayout(ctx).apply {
             minimumHeight = ctx.resources.displayMetrics.heightPixels
@@ -74,9 +66,9 @@ class ExitOverlayController(
         val cardView = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(24), dp(20), dp(24), dp(22))
-            background = rounded(cream, 30f)
-            elevation = dp(14).toFloat()
+            setPadding(dp(24), dp(20), dp(24), dp(18))
+            background = rounded(palette.surface, 30f)
+            elevation = dp(12).toFloat()
         }
         card = cardView
         center.addView(
@@ -90,51 +82,48 @@ class ExitOverlayController(
         scroll.addView(center, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         rootView.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
-        // Header: brand + close.
+        // Header: badge + name + close.
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        header.addView(
+            LatchBadgeView(ctx, 32, palette),
+            LinearLayout.LayoutParams(dp(32), dp(32))
+        )
         val brand = TextView(ctx).apply {
-            text = "LATCH  ·  GUIDED ACCESS"
-            setTextColor(amberDeep)
-            textSize = 10.5f
+            text = "Latch"
+            setTextColor(palette.text)
+            textSize = 16f
             typeface = OverlayType.sansBold
-            letterSpacing = 0.14f
+            setPadding(dp(10), 0, 0, 0)
         }
         header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val close = TextView(ctx).apply {
-            text = "×"
-            setTextColor(ink)
-            textSize = 30f
+            text = "✕"
+            setTextColor(palette.textSecondary)
+            textSize = 19f
             typeface = OverlayType.sans
             gravity = Gravity.CENTER
             contentDescription = "Back to app"
-            setPadding(dp(10), dp(0), dp(4), dp(2))
             setOnClickListener { dismiss() }
         }
-        header.addView(close, LinearLayout.LayoutParams(dp(44), dp(40)))
+        header.addView(close, LinearLayout.LayoutParams(dp(44), dp(44)))
         cardView.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        // Amber accent bar.
-        cardView.addView(View(ctx).apply { background = rounded(amber, 4f) }, LinearLayout.LayoutParams(dp(44), dp(4)).apply {
-            gravity = Gravity.START
-            topMargin = dp(4)
-        })
 
         val title = TextView(ctx).apply {
             text = "End this session?"
-            setTextColor(ink)
-            textSize = 27f
-            typeface = OverlayType.serifBold
+            setTextColor(palette.text)
+            textSize = 24f
+            typeface = OverlayType.sansBold
             gravity = Gravity.START
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(18), 0, 0)
         }
         cardView.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val subtitle = TextView(ctx).apply {
-            text = "Locked to $targetLabel. Pressing the exit combo brought you here."
-            setTextColor(subtleInk)
+            text = "Locked to $targetLabel."
+            setTextColor(palette.textSecondary)
             textSize = 14f
             typeface = OverlayType.sans
             gravity = Gravity.START
@@ -152,26 +141,25 @@ class ExitOverlayController(
         if (touchLocked) {
             val unlock = TextView(ctx).apply {
                 text = "Release touch lock"
-                setTextColor(ink)
-                textSize = 13.5f
+                setTextColor(palette.onPrimarySoft)
+                textSize = 15f
                 typeface = OverlayType.sansBold
                 gravity = Gravity.CENTER
-                background = roundedStroke(Color.TRANSPARENT, 18f, Color.parseColor("#4D0C1514"), 1.2f)
+                background = rounded(palette.primarySoft, 26f)
                 isClickable = true
                 setOnClickListener { onUnlockTouch() }
             }
-            cardView.addView(unlock, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply {
+            cardView.addView(unlock, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)).apply {
                 topMargin = dp(10)
             })
         }
 
         val back = TextView(ctx).apply {
             text = "Back to app"
-            setTextColor(ink)
-            textSize = 14.5f
+            setTextColor(palette.primary)
+            textSize = 15f
             typeface = OverlayType.sansBold
             gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(10))
             isClickable = true
             setOnClickListener { dismiss() }
         }
@@ -204,28 +192,28 @@ class ExitOverlayController(
         val ctx = service
         val end = TextView(ctx).apply {
             text = "End session"
-            setTextColor(ink)
-            textSize = 17f
+            setTextColor(palette.onPrimary)
+            textSize = 16f
             typeface = OverlayType.sansBold
             gravity = Gravity.CENTER
-            background = rounded(amber, 20f)
+            background = rounded(palette.primary, 28f)
             isClickable = true
             setOnClickListener { finishEnd() }
         }
-        cardView.addView(end, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58)).apply {
-            topMargin = dp(20)
+        cardView.addView(end, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)).apply {
+            topMargin = dp(22)
         })
     }
 
     private fun buildPinSheet(cardView: LinearLayout) {
         val ctx = service
         hintView = TextView(ctx).apply {
-            text = "Enter your 4-digit passcode."
-            setTextColor(subtleInk)
+            text = "Enter your 4-digit passcode"
+            setTextColor(palette.textSecondary)
             textSize = 13f
             typeface = OverlayType.sansMedium
             gravity = Gravity.START
-            setPadding(0, dp(14), 0, 0)
+            setPadding(0, dp(16), 0, 0)
         }
         cardView.addView(hintView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
@@ -239,7 +227,7 @@ class ExitOverlayController(
             }
         }
         dotViews.forEach { dot ->
-            dotsRow.addView(dot, LinearLayout.LayoutParams(dp(15), dp(15)).apply {
+            dotsRow.addView(dot, LinearLayout.LayoutParams(dp(14), dp(14)).apply {
                 setMargins(dp(8), 0, dp(8), 0)
             })
         }
@@ -258,9 +246,9 @@ class ExitOverlayController(
             val cell = TextView(ctx).apply {
                 if (label.isNotEmpty()) {
                     text = label
-                    setTextColor(ink)
-                    textSize = if (label == "⌫") 22f else 23f
-                    typeface = if (label == "⌫") OverlayType.sans else OverlayType.serif
+                    setTextColor(palette.text)
+                    textSize = if (label == "⌫") 21f else 25f
+                    typeface = if (label == "⌫") OverlayType.sans else OverlayType.sansMedium
                     gravity = Gravity.CENTER
                     isClickable = true
                     contentDescription = if (label == "⌫") "Backspace" else "Digit $label"
@@ -274,8 +262,8 @@ class ExitOverlayController(
                 GridLayout.spec(col, 1f)
             ).apply {
                 width = 0
-                height = dp(54)
-                setMargins(dp(3), dp(3), dp(3), dp(3))
+                height = dp(56)
+                setMargins(dp(2), dp(2), dp(2), dp(2))
             }
             keypad.addView(cell, lp)
         }
@@ -290,8 +278,8 @@ class ExitOverlayController(
         if (errorState) {
             errorState = false
             entered.clear()
-            hintView?.text = "Enter your 4-digit passcode."
-            hintView?.setTextColor(subtleInk)
+            hintView?.text = "Enter your 4-digit passcode"
+            hintView?.setTextColor(palette.textSecondary)
         }
         if (entered.length >= 4) return
         entered.append(digit)
@@ -307,8 +295,8 @@ class ExitOverlayController(
         if (closed) return
         if (entered.isNotEmpty()) entered.deleteCharAt(entered.length - 1)
         errorState = false
-        hintView?.text = "Enter your 4-digit passcode."
-        hintView?.setTextColor(subtleInk)
+        hintView?.text = "Enter your 4-digit passcode"
+        hintView?.setTextColor(palette.textSecondary)
         updateDots()
     }
 
@@ -316,12 +304,12 @@ class ExitOverlayController(
         dotViews.forEachIndexed { index, dot ->
             val filled = index < entered.length
             val color = when {
-                errorState -> Color.parseColor("#D24E2B")
-                filled -> ink
-                else -> Color.TRANSPARENT
+                errorState -> palette.error
+                filled -> palette.primary
+                else -> android.graphics.Color.TRANSPARENT
             }
-            val outline = if (errorState || filled) color else emptyDot
-            dot.background = roundedStroke(color, 30f, outline, 1.4f)
+            val outline = if (errorState || filled) color else palette.outline
+            dot.background = roundedStroke(color, 30f, outline, 1.6f)
         }
     }
 
@@ -334,7 +322,7 @@ class ExitOverlayController(
         errorState = true
         entered.clear()
         hintView?.text = "That passcode is not right. Try again."
-        hintView?.setTextColor(amberDeep)
+        hintView?.setTextColor(palette.error)
         updateDots()
         card?.animate()?.translationX(dp(9).toFloat())?.setDuration(55)?.withEndAction {
             card?.animate()?.translationX(dp(-6).toFloat())?.setDuration(70)?.withEndAction {

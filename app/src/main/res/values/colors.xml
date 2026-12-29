@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ink">#0C1514</color>
-    <color name="amber">#FF7A3D</color>
-    <color name="cream">#F4ECDF</color>
+    <color name="window_background">#F2F4F7</color>
+    <color name="latch_blue">#0670E8</color>
 </resources>

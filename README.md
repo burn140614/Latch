@@ -1,15 +1,16 @@
 # Latch — Guided Access for Android
 
-Latch brings an iPhone Guided Access–style session lock to any Android phone, with **One UI first** in its design and behaviour. Pick one app, hold **Volume Up + Volume Down** together to enter the session, and leave only through the same combo (plus your passcode, if you set one).
+Latch brings an iPhone Guided Access–style session lock to any Android phone, with a full **One UI** look in light and dark themes. Pick one app, hold **Volume Up + Volume Down** together to enter the session, and leave only through the same combo (plus your passcode, if you set one).
 
 It works without Device Owner by using **Shizuku** or **root** to drive Android's own screen pinning, system-bar lockdown and settings.
 
-> **Status:** Latch 1.3. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
+> **Status:** Latch 2.0. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
 
 ## Features
 
 | Feature | What Latch does |
 | --- | --- |
+| One UI design | Light and dark themes follow the phone. Rounded cards, pill buttons, One UI blue accents, and a matching app icon, exit sheet and touch shield. |
 | Enter with a button combo | Hold **Vol ↑ + Vol ↓** together for ~0.9 s on the Latch deck to start a session. |
 | Exit with a button combo | Hold **Vol ↑ + Vol ↓** together for ~0.9 s in the locked app to open the exit sheet. |
 | Passcode | Optional 4-digit code. When set, the exit sheet needs the code before it ends the session. |
@@ -48,7 +49,7 @@ It works without Device Owner by using **Shizuku** or **root** to drive Android'
    - Shizuku: tap **Open Shizuku** if it is not running, then **Grant access** and allow Latch in the Shizuku prompt.
    - Root: tap **Check root** and approve the superuser prompt.
 6. Tap **Set it up for me**. Latch appends its own guard service to accessibility, enables its notification listener, and grants phone state + notification permissions.
-7. If any row stays amber, use its **Open** / **Allow** button to finish that step by hand. Then tap **Done**.
+7. If any row still has a blue dot, use its **Open** / **Allow** button to finish that step by hand. Then tap **Done**.
 
 The guard needs:
 - **Latch Guard** (accessibility): reads the hardware combo, filters hardware Home/Recents keys, draws the touch shield and exit sheet.
@@ -57,8 +58,8 @@ The guard needs:
 
 ## Use
 
-1. **Pick an app** under *01 · Locked app*.
-2. Set **Guardrails**: time limit, touch lock, rotation lock, volume keys, priority exits, wake-up apps and an optional exit passcode.
+1. **Pick an app** under *Locked app*.
+2. Set **Guardrails**: time limit, touch lock, rotation lock, block volume keys, end for calls & alerts, wake-up apps and an optional exit passcode.
 3. Start in either way:
    - tap **Start session**, or
    - hold **Vol ↑ + Vol ↓** together for about a second on the Latch screen.
@@ -113,8 +114,10 @@ The guard needs:
 | Helper restart during exit | With Shizuku killed mid-session, cleanup retries until Shizuku is back, then completes the unpin and restore without losing the record. |
 | First-run setup guide | On a fresh install (release APK), the guide opened at the welcome step. The Shizuku step detected "running, permission not granted" and switched to connected after the Shizuku prompt was allowed. One-tap setup turned all four rows green. **Start using Latch** opened the home screen, and the guide did not show again after a force-stop and relaunch. **Open setup guide** in Set up reopened it, and **Open developer options** reached Android's Developer options screen. |
 | Auto updater and settings | On the Android 15 emulator with internet: the 1.3 release APK's start check and **Check for updates** both reported "You are on the latest version" against the published v1.2 release. A debug build labeled 1.1 showed the **Latch 1.2 is ready** prompt after onboarding, the Settings update card after **Later**, and no prompt after the start-check switch was turned off and the app was force-stopped and relaunched. **Check for updates** then found v1.2; **Download and install** opened Android's "Install unknown apps" screen first, then downloaded `latch-1.2.apk` (6,674,671 bytes, SHA-256 matched the release) and opened the package installer's "Do you want to update this app?" prompt. The installer confirmation was cancelled, so a full in-place install was not completed. The switch value was saved in preferences (`auto_check_updates`). |
+| One UI redesign (2.0) | On the Android 15 emulator with Shizuku, checked the light and dark themes on the home screen, all four onboarding steps, Setup, app picker, wake-up apps, passcode dialog, Settings, the touch-lock shield and the exit sheet (button and passcode). Started and ended sessions with the exit combo and passcode; pinning, touch lock, bar lock, `auto_check_updates` and passcode storage all worked. |
+| Update flow (2.0 UI) | With a debug build labeled 1.2, the new update dialog appeared on launch against the published 1.3 release. **Later** closed it; **Settings** showed the update card, and **Check for updates on start** saved `auto_check_updates="false"` and back on. **Download and install** opened Android's "Install unknown apps" screen until allowed, then downloaded `latch-1.3.apk` (6,691,523 bytes, matching the release) with the progress bar, verified it, and opened the package installer's "Do you want to update this app?" prompt. The final install was cancelled. |
 
-**Not separately verified by us:** the Root backend (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app), real carrier calls (the emulator call is simulated), the gesture guards on a real One UI 9 phone, the first-run setup guide on a real One UI 9 phone, the auto updater on a real One UI 9 phone, and completing the final installer confirmation for an in-place update. The guard strips, the setup guide and the updater are verified on the Android 15 emulator only. On the Galaxy Z Fold 8 Ultra running One UI 9, confirm that edge swipes no longer pull in the blank top and bottom bars, that the setup guide reads well on the phone, and that the update prompt appears and installs cleanly.
+**Not separately verified by us:** the Root backend (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app), real carrier calls (the emulator call is simulated), the gesture guards on a real One UI 9 phone, the first-run setup guide on a real One UI 9 phone, the auto updater on a real One UI 9 phone, the One UI redesign on a real One UI 9 phone, and completing the final installer confirmation for an in-place update. The guard strips, the setup guide, the updater and the One UI redesign are verified on the Android 15 emulator only. On the Galaxy Z Fold 8 Ultra running One UI 9, confirm that edge swipes no longer pull in the blank top and bottom bars, that the setup guide and new One UI layout read well on the phone, and that the update prompt appears and installs cleanly.
 
 ## Limits
 
@@ -141,7 +144,7 @@ Every release follows these rules:
 - Put the APK SHA-256 in the release notes and update this README's status line.
 - Never skip or reuse a version number.
 
-`AGENTS.md` repeats these rules for AI coding tools and new chats. Current version: **1.3** (`versionCode` 6).
+`AGENTS.md` repeats these rules for AI coding tools and new chats. Current version: **2.0** (`versionCode` 7).
 
 ## Build from source
 

@@ -1,14 +1,12 @@
 package com.burn140614.latch.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,11 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,11 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.burn140614.latch.core.Backend
@@ -59,6 +50,7 @@ fun OnboardingScreen(
     val status = state.status
     var step by rememberSaveable { mutableStateOf(0) }
     val scroll = rememberScrollState()
+    val colors = MaterialTheme.colorScheme
 
     BackHandler(enabled = step > 0) { step -= 1 }
     LaunchedEffect(step) { scroll.scrollTo(0) }
@@ -66,14 +58,8 @@ fun OnboardingScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(InkDeep, Ink, Ink)))
+            .background(colors.background)
     ) {
-        DottedBackdrop(
-            Modifier
-                .fillMaxWidth()
-                .height(520.dp)
-                .align(Alignment.TopCenter)
-        )
         Column(Modifier.fillMaxSize()) {
             OnboardingTopBar(step = step, onSkip = vm::finishOnboarding)
             Column(
@@ -82,8 +68,8 @@ fun OnboardingScreen(
                     .fillMaxWidth()
                     .verticalScroll(scroll)
                     .padding(horizontal = 20.dp)
-                    .padding(top = 10.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(13.dp)
+                    .padding(top = 8.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 when (step) {
                     0 -> WelcomeStep()
@@ -111,45 +97,28 @@ fun OnboardingScreen(
 
 @Composable
 private fun OnboardingTopBar(step: Int, onSkip: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Column(
         Modifier
             .statusBarsPadding()
             .padding(horizontal = 20.dp)
-            .padding(top = 12.dp, bottom = 4.dp)
+            .padding(top = 8.dp, bottom = 4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Amber),
-                contentAlignment = Alignment.Center
-            ) {
-                MiniLatchGlyph(Modifier.size(23.dp), tint = Ink)
-            }
+            LatchMark(size = 32.dp)
             Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "Latch",
-                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp, lineHeight = 26.sp),
-                    color = Cream
-                )
-                Text(
-                    text = if (step == 0) "FIRST-RUN GUIDE" else "STEP ${step + 1} OF $ONBOARDING_STEPS",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 1.6.sp),
-                    color = AmberLight
-                )
-            }
+            Text(
+                text = "Latch",
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.onBackground,
+                modifier = Modifier.weight(1f)
+            )
             if (step > 0) {
-                Text(
+                OneUiTextButton(
                     text = "Skip",
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                    color = Muted,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClick = onSkip)
-                        .padding(horizontal = 10.dp, vertical = 8.dp)
-                        .semantics { contentDescription = "Skip setup guide" }
+                    onClick = onSkip,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.semantics { contentDescription = "Skip setup guide" }
                 )
             }
         }
@@ -159,12 +128,18 @@ private fun OnboardingTopBar(step: Int, onSkip: () -> Unit) {
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (index <= step) Amber else CardStroke)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(if (index <= step) colors.primary else colors.surfaceContainerHigh)
                 )
             }
         }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "Step ${step + 1} of $ONBOARDING_STEPS",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant
+        )
     }
 }
 
@@ -175,144 +150,99 @@ private fun OnboardingFooter(
     onContinue: () -> Unit,
     onLater: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 20.dp)
-            .padding(top = 8.dp, bottom = 12.dp),
+            .padding(top = 8.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (step == 0) {
-            PrimaryAction(
-                label = "Set up Shizuku",
+            OneUiPrimaryButton(
+                text = "Set up Shizuku",
                 onClick = onContinue,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
+            Spacer(Modifier.height(2.dp))
+            OneUiTextButton(
                 text = "I'll do it later",
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
-                color = Muted,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(onClick = onLater)
-                    .padding(horizontal = 16.dp, vertical = 11.dp)
+                onClick = onLater,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth()
             )
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Surface(
+                OneUiTonalButton(
+                    text = "Back",
                     onClick = onBack,
-                    shape = RoundedCornerShape(19.dp),
-                    color = Card,
-                    border = BorderStroke(1.dp, CardStroke),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(54.dp)
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "Back",
-                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
-                            color = Cream
-                        )
-                    }
-                }
-                PrimaryAction(
-                    label = if (step == ONBOARDING_STEPS - 1) "Start using Latch" else "Continue",
+                    modifier = Modifier.weight(1f),
+                    height = 54.dp
+                )
+                OneUiPrimaryButton(
+                    text = if (step == ONBOARDING_STEPS - 1) "Start using Latch" else "Continue",
                     onClick = onContinue,
-                    modifier = Modifier.weight(1.7f)
+                    modifier = Modifier.weight(1.6f),
+                    height = 54.dp
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun PrimaryAction(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(19.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Amber,
-            contentColor = Ink,
-            disabledContainerColor = CardHi,
-            disabledContentColor = Muted
-        ),
-        contentPadding = PaddingValues(horizontal = 18.dp),
-        modifier = modifier.height(54.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        )
     }
 }
 
 @Composable
 private fun WelcomeStep() {
+    val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column {
-            SectionLabel("WELCOME")
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Lock one app.\nKeep it there.",
-                style = MaterialTheme.typography.displayLarge,
-                color = Cream
-            )
-            Spacer(Modifier.height(9.dp))
-            Text(
-                text = "Latch turns your phone into a single-app device for a while. Hand the phone over, and leave the session only through the button combo and your passcode.",
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                color = Muted
-            )
-        }
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = Color(0xFF1D3832),
-            border = BorderStroke(1.dp, CardStroke),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(17.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("WHAT LATCH SETS UP", style = MaterialTheme.typography.labelSmall, color = AmberLight)
-                InfoLine(
-                    title = "Shizuku (no root)",
-                    text = "Lets Latch use Android's own screen pinning and system-bar controls. The next step shows how to install and start it."
+        Text(
+            text = "Welcome to Latch",
+            style = MaterialTheme.typography.displayLarge.copy(fontSize = 32.sp, lineHeight = 38.sp),
+            color = colors.onBackground
+        )
+        Text(
+            text = "Keep one app on screen until you decide to unlock it.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.onSurfaceVariant
+        )
+        OneUiCard(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    text = "What you need",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface
                 )
+                Spacer(Modifier.height(12.dp))
+                InfoLine(
+                    title = "Shizuku or root",
+                    text = "Lets Latch use Android's screen pinning and hide the system bars."
+                )
+                Spacer(Modifier.height(11.dp))
                 InfoLine(
                     title = "Latch Guard",
-                    text = "An accessibility service that reads Vol ↑ + Vol ↓, shows the exit sheet and blocks edge swipes during a session."
+                    text = "An accessibility service for the exit combo and exit sheet."
                 )
+                Spacer(Modifier.height(11.dp))
                 InfoLine(
                     title = "Notification watch",
-                    text = "Ends the session when a call, alarm or alert from a wake-up app arrives."
+                    text = "Ends a session for calls, alarms and chosen apps."
                 )
             }
         }
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = Card,
-            border = BorderStroke(1.dp, CardStroke),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        OneUiCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
-                Text("HOW A SESSION WORKS", style = MaterialTheme.typography.labelSmall, color = Mint)
-                Spacer(Modifier.height(9.dp))
-                ShortLine("Pick an app and optional guardrails on the home screen.")
-                ShortLine("Start with Start session, or hold Vol ↑ + Vol ↓ together.")
-                ShortLine("Hold Vol ↑ + Vol ↓ again in the locked app to open the exit sheet.")
+                Text(
+                    text = "How a session works",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface
+                )
+                Spacer(Modifier.height(10.dp))
+                ShortLine("Pick an app and options.")
+                ShortLine("Tap Start session or hold Vol ↑ + Vol ↓.")
+                ShortLine("Hold Vol ↑ + Vol ↓ in the app to open the exit sheet.")
             }
         }
     }
@@ -320,30 +250,30 @@ private fun WelcomeStep() {
 
 @Composable
 private fun ShizukuStep(status: SetupStatus, vm: LatchViewModel) {
+    val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column {
-            SectionLabel("STEP 1 · SHIZUKU")
-            Spacer(Modifier.height(6.dp))
-            Text("Set up Shizuku", style = MaterialTheme.typography.headlineLarge, color = Cream)
-            Spacer(Modifier.height(7.dp))
-            Text(
-                text = "Shizuku lets Latch run shell commands without root. It works through Android's Wireless debugging. Start it once, and again after each reboot.",
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, lineHeight = 19.sp),
-                color = Muted
-            )
-        }
+        Text(
+            text = "Set up Shizuku",
+            style = MaterialTheme.typography.headlineLarge,
+            color = colors.onBackground
+        )
+        Text(
+            text = "Shizuku lets Latch lock apps without root. Start it again after each restart.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant
+        )
         ShizukuStatusCard(status = status, vm = vm)
         NumberedCard(
             number = "1",
             title = "Turn on Wireless debugging",
-            text = "In Settings, open About phone › Software information and tap Build number 7 times. Then open Developer options, turn on Wireless debugging and keep Wi-Fi connected.",
+            text = "In Settings, open About phone › Software information and tap Build number 7 times. Then turn on Wireless debugging in Developer options and connect to Wi-Fi.",
             actionLabel = "Open developer options",
             onAction = vm::openDeveloperOptions
         )
         NumberedCard(
             number = "2",
-            title = "Pair and start Shizuku",
-            text = "Open the Shizuku app and follow its pairing steps for Wireless debugging. Then tap Start. Allow notifications so Shizuku can show the pairing code.",
+            title = "Start Shizuku",
+            text = "Open Shizuku and follow its pairing steps for Wireless debugging. Allow notifications so it can show the pairing code.",
             actionLabel = "Open Shizuku",
             onAction = vm::openShizuku,
             done = status.shizukuBinderAlive
@@ -351,101 +281,93 @@ private fun ShizukuStep(status: SetupStatus, vm: LatchViewModel) {
         NumberedCard(
             number = "3",
             title = "Allow Latch",
-            text = "Come back here, tap Grant access in the card above and choose Allow. If Shizuku stops after a reboot, open it and start it again.",
+            text = "Come back and tap Grant access above, then choose Allow.",
             done = status.shizukuGranted
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShizukuStatusCard(status: SetupStatus, vm: LatchViewModel) {
+    val colors = MaterialTheme.colorScheme
     val ready = status.shizukuGranted
     val installed = status.shizukuInstalled
     val alive = status.shizukuBinderAlive
     val title: String
     val detail: String
-    val badge: String
     when {
         ready -> {
             title = "Shizuku is connected"
             detail = "Latch is allowed to use Shizuku."
-            badge = "CONNECTED"
         }
         !installed -> {
             title = "Install Shizuku"
-            detail = "Shizuku is not installed yet. Get it from the official Shizuku website, then open it."
-            badge = "NEXT"
+            detail = "Install Shizuku from the official website, then open it."
         }
         !alive -> {
             title = "Start Shizuku"
-            detail = "Shizuku is installed but not running. Open Shizuku and start the service."
-            badge = "NEXT"
+            detail = "Shizuku is installed but not running. Open it and start the service."
         }
         else -> {
             title = "Allow Latch"
             detail = "Shizuku is running. Latch needs your permission to use it."
-            badge = "NEXT"
         }
     }
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = Card,
-        border = BorderStroke(1.dp, if (ready) Mint.copy(alpha = 0.45f) else CardStroke),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(15.dp)) {
+    OneUiCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
-                        .size(8.dp)
+                        .size(10.dp)
                         .clip(CircleShape)
-                        .background(if (ready) Mint else Amber)
+                        .background(if (ready) colors.latchSuccess else colors.primary)
                 )
-                Spacer(Modifier.width(9.dp))
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Cream
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = badge,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                    color = if (ready) Mint else AmberLight
-                )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.onSurface
+                    )
+                    Text(
+                        text = if (ready) "Connected" else "Next step",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (ready) colors.latchSuccess else colors.primary
+                    )
+                }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = detail,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.sp),
-                color = Muted
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant
             )
-            Spacer(Modifier.height(11.dp))
-            Row(
+            Spacer(Modifier.height(12.dp))
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 when {
                     ready -> {}
-                    !installed -> OnboardingSmallAction(
+                    !installed -> OneUiSmallButton(
                         label = "Get Shizuku",
-                        primary = true,
-                        onClick = vm::openShizuku
+                        onClick = vm::openShizuku,
+                        primary = true
                     )
-                    !alive -> OnboardingSmallAction(
+                    !alive -> OneUiSmallButton(
                         label = "Open Shizuku",
-                        primary = true,
-                        onClick = vm::openShizuku
+                        onClick = vm::openShizuku,
+                        primary = true
                     )
-                    else -> OnboardingSmallAction(
+                    else -> OneUiSmallButton(
                         label = "Grant access",
-                        primary = true,
-                        onClick = vm::requestShizukuPermission
+                        onClick = vm::requestShizukuPermission,
+                        primary = true
                     )
                 }
-                OnboardingSmallAction(
+                OneUiSmallButton(
                     label = "Recheck",
-                    primary = false,
                     onClick = vm::recheckShizuku
                 )
             }
@@ -460,182 +382,163 @@ private fun PermissionStep(
     vm: LatchViewModel,
     onRequestRuntimePermissions: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column {
-            SectionLabel("STEP 2 · PERMISSIONS")
-            Spacer(Modifier.height(6.dp))
-            Text("Switch on Latch", style = MaterialTheme.typography.headlineLarge, color = Cream)
-            Spacer(Modifier.height(7.dp))
-            Text(
-                text = "One tap turns on Latch Guard, the notification watch and the phone permissions. You can also switch each one on by hand below.",
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, lineHeight = 19.sp),
-                color = Muted
-            )
-        }
+        Text(
+            text = "Turn on Latch",
+            style = MaterialTheme.typography.headlineLarge,
+            color = colors.onBackground
+        )
+        Text(
+            text = "One tap turns on the guard, notification watch and phone permissions.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant
+        )
         if (status.selectedBackend == Backend.ROOT) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = AmberWash,
-                border = BorderStroke(1.dp, Amber.copy(alpha = 0.3f)),
-                modifier = Modifier.fillMaxWidth()
+            OneUiCard(
+                modifier = Modifier.fillMaxWidth(),
+                color = colors.primaryContainer
             ) {
                 Text(
-                    text = "Root is selected as the helper. To follow this guide, change it to Shizuku in Set up on the home screen.",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp),
-                    color = AmberLight,
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp)
+                    text = "Root is selected. To follow this guide, switch to Shizuku in Setup on the home screen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                 )
             }
         }
-        Button(
+        OneUiPrimaryButton(
+            text = if (busy) "Setting things up…" else "Set it up for me",
             onClick = vm::runAutoSetup,
             enabled = status.privilegeReady && !busy,
-            shape = RoundedCornerShape(19.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Amber,
-                contentColor = Ink,
-                disabledContainerColor = CardHi,
-                disabledContentColor = Muted
-            ),
-            contentPadding = PaddingValues(horizontal = 18.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-        ) {
-            if (busy) {
-                CircularProgressIndicator(Modifier.size(18.dp), color = Ink, strokeWidth = 2.dp)
-                Spacer(Modifier.width(9.dp))
-            }
-            Text(
-                text = if (busy) "Setting things up…" else "Set it up for me",
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            )
-        }
+            loading = busy,
+            modifier = Modifier.fillMaxWidth()
+        )
         Text(
             text = if (status.privilegeReady) {
-                "Turns on Latch Guard, the notification watch, and phone + alert permissions. It never removes another accessibility service."
+                "It never turns off other accessibility services."
             } else {
-                "Go back to step 1 and connect Shizuku first, or continue and finish setup later from Set up on the home screen."
+                "Go back and connect Shizuku first, or finish this later from Setup."
             },
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
-            color = Muted,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp)
         )
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChecklistRow(
-                ready = status.privilegeReady,
-                title = "Privileged helper",
-                caption = when {
-                    status.privilegeReady ->
-                        "${status.selectedBackend.title} is ready to pin apps and seal system bars"
-                    status.selectedBackend == Backend.SHIZUKU ->
-                        "Connect Shizuku on the previous step"
-                    else ->
-                        "Root is required for pinning and system-bar control"
-                },
-                actionLabel = null,
-                onAction = {}
-            )
-            ChecklistRow(
-                ready = status.accessibilityReady,
-                title = "Latch Guard",
-                caption = when {
-                    status.accessibilityReady ->
-                        "Reads Vol ↑ + Vol ↓, filters hardware nav keys, draws the exit sheet"
-                    status.accessibilitySettingOn ->
-                        "Switched on · waiting for Android to bind the guard"
-                    else ->
-                        "Accessibility service for the combo, hardware keys and exit sheet"
-                },
-                actionLabel = if (status.accessibilityReady) null else "Open",
-                onAction = vm::openAccessibilitySettings
-            )
-            ChecklistRow(
-                ready = status.notificationAccess,
-                title = "Notification watch",
-                caption = "Ends the session for calls, alarms and alerts from your wake-up apps",
-                actionLabel = if (status.notificationAccess) null else "Open",
-                onAction = vm::openNotificationAccessSettings
-            )
-            ChecklistRow(
-                ready = status.permissionsReady,
-                title = "Phone state + alerts",
-                caption = "Detects incoming calls instantly and shows the live guard status",
-                actionLabel = if (status.permissionsReady) null else "Allow",
-                onAction = onRequestRuntimePermissions
-            )
-        }
-        if (status.allReady) {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF1D2E2A),
-                border = BorderStroke(1.dp, Mint.copy(alpha = 0.35f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "All set. Latch is ready to lock an app.",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-                    color = Mint,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp)
+        OneUiCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                ChecklistRow(
+                    ready = status.privilegeReady,
+                    title = "Privileged helper",
+                    caption = when {
+                        status.privilegeReady -> ""
+                        status.selectedBackend == Backend.SHIZUKU -> "Connect Shizuku on the previous step"
+                        else -> "Root is required"
+                    },
+                    actionLabel = null,
+                    onAction = {}
+                )
+                OneUiDivider()
+                ChecklistRow(
+                    ready = status.accessibilityReady,
+                    title = "Latch Guard",
+                    caption = when {
+                        status.accessibilityReady -> ""
+                        status.accessibilitySettingOn -> "Waiting for Android to connect"
+                        else -> "For the exit combo and exit sheet"
+                    },
+                    actionLabel = if (status.accessibilityReady) null else "Open",
+                    onAction = vm::openAccessibilitySettings
+                )
+                OneUiDivider()
+                ChecklistRow(
+                    ready = status.notificationAccess,
+                    title = "Notification watch",
+                    caption = if (status.notificationAccess) "" else "Ends sessions for calls and alerts",
+                    actionLabel = if (status.notificationAccess) null else "Open",
+                    onAction = vm::openNotificationAccessSettings
+                )
+                OneUiDivider()
+                ChecklistRow(
+                    ready = status.permissionsReady,
+                    title = "Phone state + notifications",
+                    caption = if (status.permissionsReady) "" else "Needed to detect calls",
+                    actionLabel = if (status.permissionsReady) null else "Allow",
+                    onAction = onRequestRuntimePermissions
                 )
             }
-        } else {
-            Text(
-                text = "Not finished? You can complete these steps later from Set up on the home screen.",
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
-                color = MutedDim,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
+        }
+        if (status.allReady) {
+            OneUiCard(
+                modifier = Modifier.fillMaxWidth(),
+                color = colors.latchSuccessContainer
+            ) {
+                Text(
+                    text = "All set. Pick an app and start a session.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.latchOnSuccessContainer,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun HowToStep() {
+    val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column {
-            SectionLabel("STEP 3 · HOW TO USE")
-            Spacer(Modifier.height(6.dp))
-            Text("How to use Latch", style = MaterialTheme.typography.headlineLarge, color = Cream)
-            Spacer(Modifier.height(7.dp))
-            Text(
-                text = "A session keeps one app on screen. You control the exit.",
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp, lineHeight = 19.sp),
-                color = Muted
-            )
+        Text(
+            text = "How to use Latch",
+            style = MaterialTheme.typography.headlineLarge,
+            color = colors.onBackground
+        )
+        Text(
+            text = "A session keeps one app on screen until you unlock it.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant
+        )
+        OneUiCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                NumberedRow(
+                    number = "1",
+                    title = "Pick an app",
+                    text = "Tap Choose an app on the home screen."
+                )
+                OneUiDivider(startIndent = 60.dp)
+                NumberedRow(
+                    number = "2",
+                    title = "Add options",
+                    text = "Set a time limit, touch lock or an exit passcode if you want."
+                )
+                OneUiDivider(startIndent = 60.dp)
+                NumberedRow(
+                    number = "3",
+                    title = "Start",
+                    text = "Tap Start session or hold Vol ↑ + Vol ↓ together."
+                )
+                OneUiDivider(startIndent = 60.dp)
+                NumberedRow(
+                    number = "4",
+                    title = "Exit",
+                    text = "Hold Vol ↑ + Vol ↓ in the app, enter your passcode, then tap End session."
+                )
+            }
         }
-        NumberedCard(
-            number = "1",
-            title = "Pick an app",
-            text = "On the home screen, tap Choose an app and pick the app to lock."
-        )
-        NumberedCard(
-            number = "2",
-            title = "Set guardrails (optional)",
-            text = "Add a time limit, touch lock, rotation lock, wake-up apps, or a 4-digit exit passcode."
-        )
-        NumberedCard(
-            number = "3",
-            title = "Start the session",
-            text = "Tap Start session, or hold Vol ↑ + Vol ↓ together for about a second on the Latch screen."
-        )
-        NumberedCard(
-            number = "4",
-            title = "Exit the same way",
-            text = "In the locked app, hold Vol ↑ + Vol ↓ together. Enter your passcode if you set one, then tap End session."
-        )
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF1D2E2A),
-            modifier = Modifier.fillMaxWidth()
+        OneUiCard(
+            modifier = Modifier.fillMaxWidth(),
+            color = colors.surfaceContainerLow
         ) {
-            Column(Modifier.padding(15.dp)) {
-                Text("GOOD TO KNOW", style = MaterialTheme.typography.labelSmall, color = Mint)
-                Spacer(Modifier.height(6.dp))
+            Column(Modifier.padding(16.dp)) {
                 Text(
-                    text = "Calls and alarms always end a session so you can answer. Latch Guard must stay switched on. You can open this guide again from Set up on the home screen.",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp),
-                    color = CreamDim
+                    text = "Good to know",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface
+                )
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    text = "Calls and alarms always end a session so you can answer. You can reopen this guide from Setup on the home screen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant
                 )
             }
         }
@@ -643,32 +546,28 @@ private fun HowToStep() {
 }
 
 @Composable
-private fun SectionLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelSmall, color = AmberLight)
-}
-
-@Composable
 private fun InfoLine(title: String, text: String) {
+    val colors = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.Top) {
         Box(
             Modifier
                 .padding(top = 6.dp)
                 .size(6.dp)
                 .clip(CircleShape)
-                .background(Amber)
+                .background(colors.primary)
         )
         Spacer(Modifier.width(10.dp))
         Column {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
-                color = Cream
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                color = colors.onSurface
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(1.dp))
             Text(
                 text = text,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp),
-                color = Muted
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant
             )
         }
     }
@@ -676,22 +575,23 @@ private fun InfoLine(title: String, text: String) {
 
 @Composable
 private fun ShortLine(text: String) {
+    val colors = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.padding(bottom = 7.dp),
+        modifier = Modifier.padding(bottom = 6.dp),
         verticalAlignment = Alignment.Top
     ) {
         Box(
             Modifier
-                .padding(top = 6.dp)
+                .padding(top = 7.dp)
                 .size(5.dp)
                 .clip(CircleShape)
-                .background(Amber)
+                .background(colors.primary)
         )
         Spacer(Modifier.width(9.dp))
         Text(
             text = text,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.sp),
-            color = CreamDim
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant
         )
     }
 }
@@ -705,54 +605,48 @@ private fun NumberedCard(
     onAction: (() -> Unit)? = null,
     done: Boolean = false
 ) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = Card,
-        border = BorderStroke(1.dp, if (done) Mint.copy(alpha = 0.35f) else CardStroke),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(14.dp)) {
+    val colors = MaterialTheme.colorScheme
+    OneUiCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
-                        .background(if (done) MintDeep else CardHi)
-                        .border(
-                            1.dp,
-                            if (done) Mint.copy(alpha = 0.55f) else CardStroke,
-                            CircleShape
-                        ),
+                        .background(if (done) colors.latchSuccessContainer else colors.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = if (done) "✓" else number,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = if (done) Mint else AmberLight
-                    )
+                    if (done) {
+                        CheckIcon(tint = colors.latchSuccess, size = 15.dp)
+                    } else {
+                        Text(
+                            text = number,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.primary
+                        )
+                    }
                 }
-                Spacer(Modifier.width(11.dp))
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.5.sp),
-                        color = Cream
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                        color = colors.onSurface
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = text,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp),
-                        color = Muted
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant
                     )
                 }
             }
             if (actionLabel != null && onAction != null) {
-                Spacer(Modifier.height(10.dp))
-                OnboardingSmallAction(
+                Spacer(Modifier.height(12.dp))
+                OneUiSmallButton(
                     label = actionLabel,
-                    primary = false,
                     onClick = onAction,
-                    modifier = Modifier.padding(start = 37.dp)
+                    modifier = Modifier.padding(start = 40.dp)
                 )
             }
         }
@@ -760,26 +654,40 @@ private fun NumberedCard(
 }
 
 @Composable
-private fun OnboardingSmallAction(
-    label: String,
-    primary: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(13.dp),
-        color = if (primary) Amber else AmberWash,
-        border = if (primary) null else BorderStroke(1.dp, Amber.copy(alpha = 0.35f)),
-        modifier = modifier
+private fun NumberedRow(number: String, title: String, text: String) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.Top
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-            color = if (primary) Ink else AmberLight,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(colors.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = number,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.primary
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+                color = colors.onSurface
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant
+            )
+        }
     }
 }
