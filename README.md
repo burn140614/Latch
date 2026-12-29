@@ -1,2 +1,154 @@
-# guidedaccessandroid
-An app that uses either Shizuku or Root to get the functionality of guided access on android.
+# Latch — Guided Access for Android
+
+Latch brings an iPhone Guided Access–style session lock to any Android phone, with **One UI first** in its design and behaviour. Pick one app, hold **Volume Up + Volume Down** together to enter the session, and leave only through the same combo (plus your passcode, if you set one).
+
+It works without Device Owner by using **Shizuku** or **root** to drive Android's own screen pinning, system-bar lockdown and settings.
+
+> **Status:** `0.1.0-alpha` prerelease. Built for Android 8.0+ (API 26+). So far it has been tested on an Android 15 emulator with Shizuku; it has not yet been run on a Samsung One UI phone. It is not a hardware security boundary — see [Limits](#limits).
+
+## Features
+
+| Feature | What Latch does |
+| --- | --- |
+| Enter with a button combo | Hold **Vol ↑ + Vol ↓** together for ~0.9 s on the Latch deck to start a session. |
+| Exit with a button combo | Hold **Vol ↑ + Vol ↓** together for ~0.9 s in the locked app to open the exit sheet. |
+| Passcode | Optional 4-digit code. When set, the exit sheet needs the code before it ends the session. |
+| Lock to any app | Launches any installed app with a launcher icon, pins its task, and keeps it there. |
+| Block the top bar | Disables the status bar expansion, notification shade, quick settings, notification peeks, search, and status icons through `cmd statusbar`. |
+| Block the navigation bar | Screen pinning plus Home/Recents disable flags seal the navigation bar; hardware Home/Recents/Assistant keys are filtered too. |
+| Auto-re-pin watchdog | Every ~0.65 s Latch checks the foreground app and lock-task state. If Android drops the pin or another app appears, it re-launches and re-pins the locked app and re-seals the bars. |
+| Deactivate on calls | Polls the call state and listens for `CATEGORY_CALL` alerts. An incoming or ongoing call ends the session, unpins the app, restores the bars, and lets the call UI through. |
+| Deactivate on important notifications | A notification listener ends the session when a chosen **wake-up app** posts an alert (ignores low-importance and ongoing service notifications). Calls and alarms always count. |
+| Time limit | Off, 1, 5, 15, 30 or 60 minutes. The session ends and returns to Latch when time is up. |
+| Touch lock | Optional full-screen accessibility shield that ignores touches while the session runs underneath. Release it from the exit sheet. |
+| Rotation lock | Freezes the current screen angle while the session is active and restores your setting afterwards. |
+| Volume-key mute | Optional blocking of single volume presses. Holding both keys still opens the exit sheet. |
+| One-tap setup | Shizuku/root enables Latch Guard (accessibility), the notification watch, and grants phone + notification permissions. |
+
+## Requirements
+
+- Android 8.0 (API 26) or newer. The UI and behaviour are tuned for Samsung One UI, and the privileged commands are AOSP commands that One UI keeps.
+- One of:
+  - **Shizuku** installed and running (wireless debugging or root), or
+  - **Root** through Magisk, KernelSU, APatch or a similar superuser manager.
+- Scoped storage / Device Owner is **not** required.
+
+## Setup
+
+1. Install the APK from the prerelease.
+2. Start Shizuku (or make sure root is available):
+   - **Shizuku:** install [Shizuku](https://shizuku.rikka.app/), enable Developer options → Wireless debugging, pair and start Shizuku from its app. Keep Shizuku running.
+   - **Root:** make sure your superuser manager grants root to Latch.
+3. Open **Latch** and tap **Set up** in the top-right corner (or the **Finish setup** button).
+4. Choose **Shizuku** or **Root**.
+   - Shizuku: tap **Open Shizuku** if it is not running, then **Grant access** and allow Latch in the Shizuku prompt.
+   - Root: tap **Check root** and approve the superuser prompt.
+5. Tap **Set it up for me**. Latch appends its own guard service to accessibility, enables its notification listener, and grants phone state + notification permissions.
+6. If any row stays amber, use its **Open** / **Allow** button to finish that step by hand. Then tap **Done**.
+
+The guard needs:
+- **Latch Guard** (accessibility): reads the hardware combo, filters hardware Home/Recents keys, draws the touch shield and exit sheet.
+- **Notification watch**: ends a session for priority alerts.
+- **Phone state + notifications**: detects calls and shows the ongoing guard notification.
+
+## Use
+
+1. **Pick an app** under *01 · Locked app*.
+2. Set **Guardrails**: time limit, touch lock, rotation lock, volume keys, priority exits, wake-up apps and an optional exit passcode.
+3. Start in either way:
+   - tap **Start session**, or
+   - hold **Vol ↑ + Vol ↓** together for about a second on the Latch screen.
+4. The app launches into screen pinning. The top bar and navigation bar are blocked, and the watchdog holds the app in front.
+5. To leave, hold **Vol ↑ + Vol ↓** together for about a second. The Latch exit sheet appears over the locked app:
+   - no passcode: tap **End session**;
+   - with passcode: type your 4 digits;
+   - touch lock on: tap **Release touch lock** to unlock touches without ending the session.
+6. Latch unpins the app, restores the status bar, rotation setting and pin setting, saves a short session summary, and returns to the deck.
+
+### Exit rules
+
+- **Combo:** the only manual way out.
+- **Passcode:** if enabled, required after the combo.
+- **Calls:** incoming or ongoing call ends the session automatically.
+- **Wake-up apps:** select them under *Wake-up apps*. Calls and alarms always end a session; low-importance and ongoing service notifications are ignored.
+- **Time limit:** reaching the limit ends the session.
+- **Guard stops:** if Latch Guard or its watchdog stops, Latch ends the session cleanly instead of leaving it half-locked.
+
+## How the lock works
+
+| Layer | Mechanism |
+| --- | --- |
+| Pin the app | `am task lock <taskId>` through Shizuku shell or root. This puts the chosen task into Android's pinned lock-task mode. |
+| Seal the system bars | `cmd statusbar send-disable-flag statusbar-expansion home recents notification-peek search system-icons clock notification-icons`. On exit: `cmd statusbar send-disable-flag none` and `cmd statusbar collapse`. |
+| Pin setting | Ensures `secure lock_to_app_enabled=1` during the session and restores the previous value. |
+| Combo | Hardware key filter in Latch Guard (`onKeyEvent`) detects both volume keys held for 0.9 s. On the Latch deck, the activity's `dispatchKeyEvent` handles the same combo. |
+| Exit sheet | A `TYPE_ACCESSIBILITY_OVERLAY` window, because Android blocks normal activities from appearing over a pinned task. |
+| Touch lock | A full-screen `TYPE_ACCESSIBILITY_OVERLAY` that consumes all touches; the exit sheet sits above it when opened. |
+| Rotation lock | Sets `system accelerometer_rotation=0` for the session and restores the saved value afterwards. |
+| Watchdog | `LatchSessionService` foreground service checks the foreground package + lock state, re-applies bar flags, and re-launches/re-pins if needed. |
+| Crash recovery | The active session and any changed settings are saved before launch. If Android restarts Latch's process mid-session, Latch restores the bars/settings, unpins and records the session as ended by guard loss. |
+
+## What has been tested
+
+Tested on an Android 15 (API 35) emulator, 720 × 1600, 3-button navigation, using the **release APK** where noted:
+
+| Area | Result |
+| --- | --- |
+| Entry combo | Injecting real Volume Up + Volume Down key events from the kernel input device starts a session (tested on debug and release APKs). |
+| Lock state | Locked app is foreground, `mLockTaskModeState=PINNED`, `mDisabled1=0x7bf0000` (status bar expansion, Home, Recents, Back, notification peek, search, icons and clock disabled). |
+| Escape attempts | Hardware Home, Recents and Back keys, swipe-down from the top, `cmd statusbar expand-notifications` and `cmd statusbar expand-settings` all fail to leave the app or open the shade. |
+| Exit flow | Exit combo opens the accessibility overlay sheet; wrong passcode keeps the session locked; right passcode or **End session** unpins, restores `mDisabled1=0x0`, rotation and pin settings, and returns to Latch (debug and release APKs). |
+| Exit sheet reuse | Closing the sheet with × and pressing the combo again reopens it. |
+| Touch lock / volume mute / rotation lock | Touch shield ignores input until **Release touch lock**; single volume presses are swallowed and media volume stays unchanged; rotation lock toggles `accelerometer_rotation` 1 → 0 → 1. |
+| Automatic exit | Ends on a simulated incoming call (`adb emu gsm call`), on a priority notification from a wake-up app, and on the 1-minute time limit (60 s). |
+| Crash recovery | A session left active by a killed process is unpinned and its settings restored on the next launch, with the summary marked as guard lost. |
+| Helper restart during exit | With Shizuku killed mid-session, cleanup retries until Shizuku is back, then completes the unpin and restore without losing the record. |
+
+**Not yet verified on a device:** Samsung One UI (no Samsung hardware or emulator image was available), the Root backend (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app), real carrier calls (the emulator call is simulated), and gesture navigation (tested with 3-button navigation).
+
+## Limits
+
+Latch deliberately uses Android screen pinning, not Device Owner provisioning, so it works on a normal phone with Shizuku or root. That has honest limits:
+
+- **Not a security boundary.** Someone with adb access, a rooted shell, the ability to reboot the phone, or the ability to force-stop Latch can still escape. A reboot clears pinning and the system-bar flags.
+- **No Device Owner.** True unescapable lock-task mode requires a Device Owner / fully managed device or a custom ROM. Latch does not factory-reset or provision your phone.
+- **Call auto-exit depends on Android reporting the call state and the priority app posting a notification.** If phone permission is missing or the dialer uses a non-standard path, the call notification category is still checked.
+- **One UI versions vary.** The app targets AOSP commands that One UI ships. If a Samsung build removes `cmd statusbar` flag support, the pin itself still hides the bars, but the extra flag layer may be ignored. Please report the model and build.
+- **Overlay-heavy apps and games.** Screen pinning may block or interfere with apps that launch other activities (camera, file picker, custom tabs, in-app updates). Test your target app.
+- **The helper must be reachable to exit cleanly.** If Shizuku or root stops mid‑session, the exit sheet still opens, but unpin and bar restore retry for about 10 seconds with a fresh helper connection. If the helper stays down, the active-session record is kept and the next launch of Latch cleans it up. If Latch Guard itself is switched off, Latch ends the session as soon as it notices.
+- **Alpha software.** Expect rough edges; please open an issue with logs (`adb logcat -s LatchSession LatchTaskOps LatchGuard LatchPrivilege`).
+
+## Build from source
+
+Requirements: JDK 17 and Android SDK platform 35 + build-tools 35.0.0.
+
+```bash
+export JAVA_HOME=/path/to/jdk17
+export ANDROID_HOME=/path/to/android-sdk
+./gradlew :app:assembleDebug
+# release build (debug key unless LATCH_KEYSTORE vars or keystore.properties are supplied)
+./gradlew :app:assembleRelease
+```
+
+Release signing can be supplied through `keystore.properties` or environment variables `LATCH_KEYSTORE`, `LATCH_KEYSTORE_PASSWORD`, `LATCH_KEY_ALIAS`, `LATCH_KEY_PASSWORD`. Keys are never committed.
+
+## Project layout
+
+```
+app/src/main/java/com/burn140614/latch/
+  LatchApp.kt                 notifications, Shizuku listeners, crash recovery
+  core/                       config store, privileges, task ops, setup, session controller
+  access/                     Latch Guard accessibility service, exit sheet, touch shield
+  notify/                     notification listener + priority alert rules
+  service/                    foreground session watchdog
+  ui/                         Jetpack Compose dashboard, sheets, passcode dialog
+```
+
+## Credits
+
+- [Shizuku](https://github.com/RikkaApps/Shizuku) by RikkaApps for the unrooted shell bridge.
+- Android's `am task lock` and `cmd statusbar` shell interfaces.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

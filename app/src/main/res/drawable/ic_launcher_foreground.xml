@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Latch mark: open shackle over a warm rounded body. -->
+    <path
+        android:pathData="M39,49 V39 C39,30.7 45.7,24 54,24 C60.8,24 66.6,28.4 68.5,34.5"
+        android:strokeColor="#0C1514"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M31,47 H77 C81.4,47 85,50.6 85,55 V79 C85,83.4 81.4,87 77,87 H31 C26.6,87 23,83.4 23,79 V55 C23,50.6 26.6,47 31,47 Z"
+        android:fillColor="#0C1514" />
+    <path
+        android:pathData="M54,60 m-4.2,0 a4.2,4.2 0 1,0 8.4,0 a4.2,4.2 0 1,0 -8.4,0"
+        android:fillColor="#FF7A3D" />
+    <path
+        android:pathData="M52,63 H56 L57.2,74 H50.8 Z"
+        android:fillColor="#FF7A3D" />
+</vector>
