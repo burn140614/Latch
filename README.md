@@ -4,7 +4,7 @@ Latch brings an iPhone Guided Access–style session lock to any Android phone, 
 
 It works without Device Owner by using **Shizuku** or **root** to drive Android's own screen pinning, system-bar lockdown and settings.
 
-> **Status:** Latch 1.0. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
+> **Status:** Latch 1.1. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
 
 ## Features
 
@@ -123,6 +123,19 @@ Latch deliberately uses Android screen pinning, not Device Owner provisioning, s
 - **Edge strips take edge touches.** While a session runs, touches that start in the top status-bar/cutout strip or the bottom gesture/navigation strip are ignored by design; they are what stop the blank system bars from reappearing. App controls drawn inside those strips cannot be tapped during a session.
 - **The helper must be reachable to exit cleanly.** If Shizuku or root stops mid‑session, the exit sheet still opens, but unpin and bar restore retry for about 10 seconds with a fresh helper connection. If the helper stays down, the active-session record is kept and the next launch of Latch cleans it up. If Latch Guard itself is switched off, Latch ends the session as soon as it notices.
 - **Reporting problems.** Please open an issue with logs (`adb logcat -s LatchSession LatchTaskOps LatchGuard LatchPrivilege`).
+
+## Versioning
+
+Every release follows these rules:
+
+- **Small change** (bug fix, small tweak): add `0.1` to the current version. Examples: `1.0 → 1.1`, `1.9 → 2.0`.
+- **Big change** (new design, whole-app redesign): add `1` and remove all decimal numbers. Examples: `1.1 → 2.0`, `2.0 → 3.0`, `9.3 → 10.0`. The result always reads `X.0`, or `XX.0` for two-digit numbers, and so on.
+- Every release increases `versionCode` in `app/build.gradle.kts` by 1.
+- `versionName`, the release title (`Latch v<version>`), the git tag (`v<version>`) and the APK asset name (`latch-<version>.apk`) all use the same version.
+- Put the APK SHA-256 in the release notes and update this README's status line.
+- Never skip or reuse a version number.
+
+`AGENTS.md` repeats these rules for AI coding tools and new chats. Current version: **1.1** (`versionCode` 4).
 
 ## Build from source
 
