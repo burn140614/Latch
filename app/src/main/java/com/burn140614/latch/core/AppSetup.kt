@@ -142,6 +142,18 @@ object AppSetup {
         }
     }
 
+    fun openDeveloperOptions(context: Context) {
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.onFailure {
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
+
     fun openShizuku(context: Context) {
         val launch = context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
         if (launch != null) {

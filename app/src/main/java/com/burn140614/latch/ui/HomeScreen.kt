@@ -76,6 +76,14 @@ fun HomeRoute(
     val state by vm.state.collectAsState()
     val config = state.config ?: return
 
+    if (state.showOnboarding) {
+        OnboardingScreen(
+            vm = vm,
+            onRequestRuntimePermissions = onRequestRuntimePermissions
+        )
+        return
+    }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -182,7 +190,7 @@ fun HomeRoute(
 }
 
 @Composable
-private fun DottedBackdrop(modifier: Modifier = Modifier) {
+fun DottedBackdrop(modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val spacing = 25.dp.toPx()
         val radius = 1.15.dp.toPx()
@@ -415,7 +423,7 @@ private fun SessionDial(target: TargetApp?, dialSize: Dp = 112.dp) {
 }
 
 @Composable
-private fun MiniLatchGlyph(modifier: Modifier = Modifier, tint: Color) {
+fun MiniLatchGlyph(modifier: Modifier = Modifier, tint: Color) {
     Canvas(modifier) {
         val w = size.width
         val stroke = Stroke(width = w * 0.13f, cap = StrokeCap.Round)

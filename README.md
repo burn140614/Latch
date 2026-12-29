@@ -4,7 +4,7 @@ Latch brings an iPhone Guided Access–style session lock to any Android phone, 
 
 It works without Device Owner by using **Shizuku** or **root** to drive Android's own screen pinning, system-bar lockdown and settings.
 
-> **Status:** Latch 1.1. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
+> **Status:** Latch 1.2. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
 
 ## Features
 
@@ -25,6 +25,7 @@ It works without Device Owner by using **Shizuku** or **root** to drive Android'
 | Rotation lock | Freezes the current screen angle while the session is active and restores your setting afterwards. |
 | Volume-key mute | Optional blocking of single volume presses. Holding both keys still opens the exit sheet. |
 | One-tap setup | Shizuku/root enables Latch Guard (accessibility), the notification watch, and grants phone + notification permissions. |
+| First-run setup guide | The first time Latch opens, a four-step guide walks through installing and starting Shizuku, granting access, switching on the guard, and how to start and exit a session. Reopen it any time from **Set up** → **Open setup guide**. |
 
 ## Requirements
 
@@ -40,12 +41,13 @@ It works without Device Owner by using **Shizuku** or **root** to drive Android'
 2. Start Shizuku (or make sure root is available):
    - **Shizuku:** install [Shizuku](https://shizuku.rikka.app/), enable Developer options → Wireless debugging, pair and start Shizuku from its app. Keep Shizuku running.
    - **Root:** make sure your superuser manager grants root to Latch.
-3. Open **Latch** and tap **Set up** in the top-right corner (or the **Finish setup** button).
-4. Choose **Shizuku** or **Root**.
+3. Open **Latch**. On first launch the setup guide opens. It walks through installing and starting Shizuku, granting Shizuku access, switching on the guard, and how to start and exit a session. Tap **I'll do it later** or **Skip** to leave it; reopen it any time from **Set up** → **Open setup guide**.
+4. To set up without the guide, tap **Set up** in the top-right corner (or the **Finish setup** button).
+5. Choose **Shizuku** or **Root**.
    - Shizuku: tap **Open Shizuku** if it is not running, then **Grant access** and allow Latch in the Shizuku prompt.
    - Root: tap **Check root** and approve the superuser prompt.
-5. Tap **Set it up for me**. Latch appends its own guard service to accessibility, enables its notification listener, and grants phone state + notification permissions.
-6. If any row stays amber, use its **Open** / **Allow** button to finish that step by hand. Then tap **Done**.
+6. Tap **Set it up for me**. Latch appends its own guard service to accessibility, enables its notification listener, and grants phone state + notification permissions.
+7. If any row stays amber, use its **Open** / **Allow** button to finish that step by hand. Then tap **Done**.
 
 The guard needs:
 - **Latch Guard** (accessibility): reads the hardware combo, filters hardware Home/Recents keys, draws the touch shield and exit sheet.
@@ -108,8 +110,9 @@ The guard needs:
 | Automatic exit | Ends on a simulated incoming call (`adb emu gsm call`), on a priority notification from a wake-up app, and on the 1-minute time limit (60 s). |
 | Crash recovery | A session left active by a killed process is unpinned and its settings restored on the next launch, with the summary marked as guard lost. |
 | Helper restart during exit | With Shizuku killed mid-session, cleanup retries until Shizuku is back, then completes the unpin and restore without losing the record. |
+| First-run setup guide | On a fresh install (release APK), the guide opened at the welcome step. The Shizuku step detected "running, permission not granted" and switched to connected after the Shizuku prompt was allowed. One-tap setup turned all four rows green. **Start using Latch** opened the home screen, and the guide did not show again after a force-stop and relaunch. **Open setup guide** in Set up reopened it, and **Open developer options** reached Android's Developer options screen. |
 
-**Not separately verified by us:** the Root backend (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app), real carrier calls (the emulator call is simulated), and the gesture guards on a real One UI 9 phone. The guard strips are verified on the Android 15 emulator only. On the Galaxy Z Fold 8 Ultra running One UI 9, confirm that edge swipes no longer pull in the blank top and bottom bars.
+**Not separately verified by us:** the Root backend (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app), real carrier calls (the emulator call is simulated), the gesture guards on a real One UI 9 phone, and the first-run setup guide on a real One UI 9 phone. The guard strips and the setup guide are verified on the Android 15 emulator only. On the Galaxy Z Fold 8 Ultra running One UI 9, confirm that edge swipes no longer pull in the blank top and bottom bars and that the setup guide reads well on the phone.
 
 ## Limits
 
@@ -135,7 +138,7 @@ Every release follows these rules:
 - Put the APK SHA-256 in the release notes and update this README's status line.
 - Never skip or reuse a version number.
 
-`AGENTS.md` repeats these rules for AI coding tools and new chats. Current version: **1.1** (`versionCode` 4).
+`AGENTS.md` repeats these rules for AI coding tools and new chats. Current version: **1.2** (`versionCode` 5).
 
 ## Build from source
 
@@ -160,7 +163,7 @@ app/src/main/java/com/burn140614/latch/
   access/                     Latch Guard accessibility service, exit sheet, touch shield, gesture guards
   notify/                     notification listener + priority alert rules
   service/                    foreground session watchdog
-  ui/                         Jetpack Compose dashboard, sheets, passcode dialog
+  ui/                         Jetpack Compose dashboard, onboarding guide, sheets, passcode dialog
 ```
 
 ## Credits

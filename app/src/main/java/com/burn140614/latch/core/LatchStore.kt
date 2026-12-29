@@ -45,6 +45,23 @@ class LatchStore(context: Context) {
 
     fun setBackend(backend: Backend) = prefs.edit().putString(KEY_BACKEND, backend.name).apply()
 
+    /**
+     * True only on a fresh install that has never finished or skipped the guide.
+     * Upgrades from versions without the guide skip it and are marked done.
+     */
+    fun shouldShowOnboarding(): Boolean {
+        if (prefs.getBoolean(KEY_ONBOARDING_DONE, false)) return false
+        val usedBefore = prefs.contains(KEY_BACKEND) || prefs.contains(KEY_TARGET_PKG) ||
+            prefs.contains(KEY_LAST_AT) || prefs.contains(KEY_PIN_HASH) || isSessionActive()
+        if (usedBefore) {
+            prefs.edit().putBoolean(KEY_ONBOARDING_DONE, true).apply()
+            return false
+        }
+        return true
+    }
+
+    fun setOnboardingDone(done: Boolean) = prefs.edit().putBoolean(KEY_ONBOARDING_DONE, done).apply()
+
     fun setTarget(target: TargetApp?) {
         prefs.edit().apply {
             if (target == null) {
@@ -168,6 +185,7 @@ class LatchStore(context: Context) {
 
     private companion object {
         const val PREFS = "latch_prefs"
+        const val KEY_ONBOARDING_DONE = "onboarding_done"
         const val KEY_BACKEND = "backend"
         const val KEY_TARGET_PKG = "target_pkg"
         const val KEY_TARGET_LABEL = "target_label"

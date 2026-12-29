@@ -63,6 +63,7 @@ data class UiState(
     val notice: String? = null,
     val busy: Boolean = false,
     val showSetup: Boolean = false,
+    val showOnboarding: Boolean = false,
     val showAppPicker: Boolean = false,
     val showPriority: Boolean = false,
     val showPin: Boolean = false
@@ -71,7 +72,9 @@ data class UiState(
 class LatchViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx = app.applicationContext
     private val store = LatchStore(ctx)
-    private val _state = MutableStateFlow(UiState(config = store.config()))
+    private val _state = MutableStateFlow(
+        UiState(config = store.config(), showOnboarding = store.shouldShowOnboarding())
+    )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var pollJob: Job? = null
@@ -184,6 +187,26 @@ class LatchViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(showSetup = false) }
     }
 
+    fun finishOnboarding() {
+        store.setOnboardingDone(true)
+        _state.update { it.copy(showOnboarding = false, showSetup = false) }
+        refreshNow()
+    }
+
+    fun openOnboarding() {
+        store.setOnboardingDone(true)
+        _state.update { it.copy(showOnboarding = true, showSetup = false) }
+        refreshNow()
+    }
+
+    fun recheckShizuku() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { Privilege.refreshShizuku() }
+            refreshNow()
+            refresh()
+        }
+    }
+
     fun checkPrivileges(forceRoot: Boolean = true) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
@@ -284,6 +307,7 @@ class LatchViewModel(app: Application) : AndroidViewModel(app) {
     fun openNotificationAccessSettings() = AppSetup.openNotificationAccessSettings(ctx)
     fun openAppDetails() = AppSetup.openAppDetails(ctx)
     fun openShizuku() = AppSetup.openShizuku(ctx)
+    fun openDeveloperOptions() = AppSetup.openDeveloperOptions(ctx)
 
     fun openAppPicker() {
         _state.update { it.copy(showAppPicker = true) }
@@ -364,7 +388,7 @@ class LatchViewModel(app: Application) : AndroidViewModel(app) {
     fun onComboPressed() {
         if (SessionController.isActive) return
         val snapshot = _state.value
-        if (snapshot.showSetup || snapshot.showAppPicker || snapshot.showPriority || snapshot.showPin) return
+        if (snapshot.showOnboarding || snapshot.showSetup || snapshot.showAppPicker || snapshot.showPriority || snapshot.showPin) return
         val cfg = store.config()
         if (cfg.target == null) {
             _state.update {

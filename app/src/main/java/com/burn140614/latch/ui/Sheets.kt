@@ -279,6 +279,18 @@ fun SetupSheet(
             }
 
             Text(
+                text = "Open setup guide",
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
+                color = AmberLight,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = vm::openOnboarding)
+                    .padding(vertical = 10.dp)
+            )
+
+            Text(
                 text = "Done",
                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
                 color = Cream,
@@ -346,7 +358,7 @@ private fun SmallAction(label: String, primary: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ChecklistRow(
+fun ChecklistRow(
     ready: Boolean,
     title: String,
     caption: String,
