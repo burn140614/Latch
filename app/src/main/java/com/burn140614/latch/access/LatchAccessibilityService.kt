@@ -20,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.burn140614.latch.core.EndReason
 import com.burn140614.latch.core.SessionController
+import com.burn140614.latch.core.TransientBars
 import com.burn140614.latch.core.VolumeComboTracker
 
 class LatchAccessibilityService : AccessibilityService() {
@@ -50,19 +51,14 @@ class LatchAccessibilityService : AccessibilityService() {
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
-        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN ||
-            code == KeyEvent.KEYCODE_HOME || code == KeyEvent.KEYCODE_APP_SWITCH
-        ) {
-            Log.d(TAG, "onKeyEvent code=$code action=${event.action} active=${SessionController.isActive} overlay=${SessionController.isOverlayShowing}")
-        }
         if (!SessionController.isActive) return false
 
         if (SessionController.isOverlayShowing) {
-            // Keep volume keys from leaking to the app while the exit sheet is open, but still feed
-            // the tracker so key releases reset it. Otherwise the next combo would be ignored.
+            // Keep volume presses from leaking to the app while the exit sheet is open, but still
+            // feed the tracker so key releases reset it. Otherwise the next combo would be ignored.
             if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
                 combo?.onKeyEvent(event)
-                return true
+                return event.action != KeyEvent.ACTION_UP
             }
             return false
         }
@@ -77,10 +73,21 @@ class LatchAccessibilityService : AccessibilityService() {
         }
 
         if (code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN) return false
-        return combo?.onKeyEvent(event) ?: false
+        val consumed = combo?.onKeyEvent(event) ?: false
+        // Never swallow a volume key release. When an accessibility key filter consumes the release
+        // of a key whose press it consumed (for example the held exit combo), Android keeps
+        // repeating that key after the session ends until another key event arrives. The release
+        // alone does not change the volume; the press does.
+        return consumed && event.action != KeyEvent.ACTION_UP
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Android's bar windows change when the system reveals the transient status and navigation
+        // bars after an edge swipe. Clear them right away instead of polling for the whole session.
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED && SessionController.isActive) {
+            TransientBars.poke()
+        }
+    }
 
     override fun onInterrupt() = Unit
 

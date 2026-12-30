@@ -120,8 +120,8 @@ class LatchViewModel(app: Application) : AndroidViewModel(app) {
         pollJob = null
     }
 
-    private fun buildStatus(cfg: SessionConfig): SetupStatus {
-        Privilege.refreshShizuku()
+    private fun buildStatus(cfg: SessionConfig, refreshPrivilege: Boolean = true): SetupStatus {
+        if (refreshPrivilege) Privilege.refreshShizuku()
         return SetupStatus(
             privilegeReady = Privilege.backend(ctx) != null,
             privilegeDetail = Privilege.detail(ctx),
@@ -172,7 +172,7 @@ class LatchViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 val cfg = store.config()
-                val status = buildStatus(cfg)
+                val status = buildStatus(cfg, refreshPrivilege = false)
                 val pending = SessionController.popNotice()
                 val active = SessionController.isActive || SessionController.isStarting
                 _state.update { old ->

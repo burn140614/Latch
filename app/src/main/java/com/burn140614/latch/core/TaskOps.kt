@@ -13,7 +13,7 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.TimeUnit
 
-data class GuardSnapshot(val foreground: String?, val lockState: String)
+data class GuardSnapshot(val foreground: String?, val lockState: String, val taskId: Int = -1)
 
 object TaskOps {
     private const val TAG = "LatchTaskOps"
@@ -66,6 +66,9 @@ object TaskOps {
     }
 
     fun snapshot(backend: PrivilegeBackend): GuardSnapshot {
+        if (backend.kind == Backend.SHIZUKU) {
+            TaskBridge.snapshot()?.let { return it }
+        }
         val result = backend.exec(
             "dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | head -n 2; " +
                 "dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -n 2; " +
@@ -105,6 +108,9 @@ object TaskOps {
     }
 
     fun findTaskId(backend: PrivilegeBackend, packageName: String): Int {
+        if (backend.kind == Backend.SHIZUKU) {
+            TaskBridge.snapshot()?.takeIf { it.foreground == packageName && it.taskId > 0 }?.let { return it.taskId }
+        }
         val result = backend.exec(
             "dumpsys activity activities 2>/dev/null | grep 'Task{' | grep -F ${shQuote(packageName)} | head -n 1",
             3500
@@ -113,6 +119,9 @@ object TaskOps {
     }
 
     fun lockState(backend: PrivilegeBackend): String {
+        if (backend.kind == Backend.SHIZUKU) {
+            TaskBridge.lockStateName()?.let { return it }
+        }
         val result = backend.exec("dumpsys activity 2>/dev/null | grep -m1 -E 'mLockTaskModeState='", 3000)
         return parseLockState(result.out)
     }
@@ -127,6 +136,14 @@ object TaskOps {
         }
         mutePinChangeToast(backend)
         try {
+            if (backend.kind == Backend.SHIZUKU && TaskBridge.start(taskId)) {
+                val directDeadline = SystemClock.elapsedRealtime() + 1500
+                while (SystemClock.elapsedRealtime() < directDeadline) {
+                    val state = TaskBridge.lockStateName() ?: break
+                    if (state in setOf("PINNED", "LOCKED")) return true
+                    Thread.sleep(60)
+                }
+            }
             val result = backend.exec("am task lock $taskId", 4000)
             if (result.failed()) Log.w(TAG, "pin failed: ${result.combined}")
             val deadline = SystemClock.elapsedRealtime() + 2500
@@ -144,6 +161,14 @@ object TaskOps {
         if (lockState(backend) == "NONE") return true
         mutePinChangeToast(backend)
         try {
+            if (backend.kind == Backend.SHIZUKU && TaskBridge.stop()) {
+                val directDeadline = SystemClock.elapsedRealtime() + 1200
+                while (SystemClock.elapsedRealtime() < directDeadline) {
+                    val state = TaskBridge.lockStateName() ?: break
+                    if (state == "NONE") return true
+                    Thread.sleep(60)
+                }
+            }
             repeat(2) {
                 val result = backend.exec("am task lock stop", 4000)
                 if (!result.failed()) {

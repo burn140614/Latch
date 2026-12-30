@@ -1,11 +1,15 @@
 package com.burn140614.latch.core
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.IBinder
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
+import rikka.shizuku.ShizukuBinderWrapper
+import rikka.shizuku.SystemServiceHelper
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -183,5 +187,128 @@ object Privilege {
                 else -> "Root has not been checked yet"
             }
         }
+    }
+}
+
+/**
+ * Direct binder calls into Android's ActivityTaskManager through Shizuku. The session watchdog uses
+ * this for its foreground, lock-state and pin checks instead of spawning a shell and running
+ * `dumpsys` every 650 ms. When a device lacks these hidden methods or denies them, every call
+ * returns null/false and the caller falls back to the shell path.
+ */
+internal object TaskBridge {
+    private const val TAG = "LatchPrivilege"
+    private var activity: Any? = null
+    private var focusedInfo: java.lang.reflect.Method? = null
+    private var lockState: java.lang.reflect.Method? = null
+    private var startLock: java.lang.reflect.Method? = null
+    private var stopLock: java.lang.reflect.Method? = null
+    private var taskIdField: java.lang.reflect.Field? = null
+    private var topActivityField: java.lang.reflect.Field? = null
+    private var unavailable = false
+    private val lock = Any()
+
+    private fun service(): Any? {
+        synchronized(lock) {
+            activity?.let { return it }
+            if (unavailable) return null
+            try {
+                val binder = SystemServiceHelper.getSystemService("activity_task")
+                val stub = Class.forName("android.app.IActivityTaskManager\$Stub")
+                val iface = stub.getMethod("asInterface", IBinder::class.java)
+                    .invoke(null, ShizukuBinderWrapper(binder))
+                    ?: throw IllegalStateException("No activity task service")
+                val cls = Class.forName("android.app.IActivityTaskManager")
+                focusedInfo = cls.getMethod("getFocusedRootTaskInfo")
+                lockState = cls.getMethod("getLockTaskModeState")
+                startLock = cls.getMethod("startSystemLockTaskMode", Int::class.javaPrimitiveType)
+                stopLock = cls.getMethod("stopSystemLockTaskMode")
+                activity = iface
+                Log.i(TAG, "Direct task bridge is ready")
+                return iface
+            } catch (t: Throwable) {
+                unavailable = true
+                Log.i(TAG, "Direct task bridge is not available: ${t.cause?.message ?: t.message}")
+                return null
+            }
+        }
+    }
+
+    /** Drops the cached proxy after a failed call so the next call connects again. */
+    private fun failed(t: Throwable) {
+        val cause = t.cause ?: t
+        synchronized(lock) {
+            if (cause is SecurityException) {
+                unavailable = true
+                Log.i(TAG, "Direct task bridge was denied: ${cause.message}")
+            }
+            activity = null
+        }
+    }
+
+    fun snapshot(): GuardSnapshot? {
+        val svc = service() ?: return null
+        return try {
+            val info = focusedInfo!!.invoke(svc)
+            val state = lockStateName(invokeLockState(svc))
+            if (info == null) {
+                GuardSnapshot(null, state, -1)
+            } else {
+                var idField = taskIdField
+                var topField = topActivityField
+                if (idField == null || topField == null) {
+                    val cls = info.javaClass
+                    idField = cls.getField("taskId").also { taskIdField = it }
+                    topField = cls.getField("topActivity").also { topActivityField = it }
+                }
+                val taskId = idField.getInt(info)
+                val top = topField.get(info) as? ComponentName
+                GuardSnapshot(top?.packageName, state, taskId)
+            }
+        } catch (t: Throwable) {
+            failed(t)
+            null
+        }
+    }
+
+    fun lockStateName(): String? {
+        val svc = service() ?: return null
+        return try {
+            lockStateName(invokeLockState(svc))
+        } catch (t: Throwable) {
+            failed(t)
+            null
+        }
+    }
+
+    fun start(taskId: Int): Boolean {
+        val svc = service() ?: return false
+        return try {
+            startLock!!.invoke(svc, taskId)
+            true
+        } catch (t: Throwable) {
+            failed(t)
+            false
+        }
+    }
+
+    fun stop(): Boolean {
+        val svc = service() ?: return false
+        return try {
+            stopLock!!.invoke(svc)
+            true
+        } catch (t: Throwable) {
+            failed(t)
+            false
+        }
+    }
+
+    private fun invokeLockState(svc: Any): Int = lockState!!.invoke(svc) as Int
+
+    private fun lockStateName(value: Int): String = when (value) {
+        1 -> "PINNED"
+        2 -> "LOCKED"
+        0 -> "NONE"
+        else -> "UNKNOWN"
     }
 }

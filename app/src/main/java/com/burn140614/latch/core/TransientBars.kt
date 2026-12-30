@@ -1,6 +1,7 @@
 package com.burn140614.latch.core
 
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
 import com.burn140614.latch.LatchApp
 import rikka.shizuku.ShizukuBinderWrapper
@@ -14,13 +15,18 @@ import rikka.shizuku.SystemServiceHelper
  * app and swallow touches while they are visible. An overlay that blocks the edge would stop the
  * bars, but it also stops real edge gestures (for example an emulator's swipe up from the bottom).
  *
- * Instead this keeps asking the window manager to hide transient bars for as long as the session
- * lasts. Edge touches reach the locked app, and any bar the system reveals is cleared within about
- * one poll interval. The call needs the shell identity that Shizuku or root provides.
+ * Latch Guard receives a window-changed event when the system reveals the bars and calls [poke].
+ * The worker then sends `hideTransientBars(0)` about every millisecond for a short burst, so the
+ * bars are cleared at once without polling the window manager for the whole session. A single
+ * safety call runs twice per second in case an event is missed.
+ *
+ * The call needs the shell identity that Shizuku or root provides.
  */
 object TransientBars {
     private const val TAG = "LatchTransientBars"
     private const val POLL_MS = 1L
+    private const val BURST_MS = 300L
+    private const val HEARTBEAT_MS = 500L
     private const val RETRY_MS = 35L
     private const val MAX_FAILURES = 25
 
@@ -34,6 +40,11 @@ object TransientBars {
         }
     }
 
+    /** Asks the worker to clear the bars now. Safe to call from the main thread. */
+    fun poke() {
+        worker?.poke()
+    }
+
     fun stop() {
         synchronized(lock) {
             worker?.stop()
@@ -45,6 +56,8 @@ object TransientBars {
         @Volatile private var running = true
         private var thread: Thread? = null
         private var process: Process? = null
+        private val signal = Object()
+        private var pending = 0
 
         fun start() {
             thread = Thread({
@@ -56,8 +69,16 @@ object TransientBars {
             }
         }
 
+        fun poke() {
+            synchronized(signal) {
+                pending++
+                signal.notifyAll()
+            }
+        }
+
         fun stop() {
             running = false
+            synchronized(signal) { signal.notifyAll() }
             runCatching { process?.outputStream?.close() }
             runCatching { process?.destroy() }
             thread?.interrupt()
@@ -85,6 +106,7 @@ object TransientBars {
                 Log.w(TAG, "Transient bar hiding is not available through Shizuku: ${t.message}")
                 return
             }
+            poke()
             loop("Shizuku") { hide.invoke(windowManager, 0) }
         }
 
@@ -112,12 +134,15 @@ object TransientBars {
                     isDaemon = true
                     start()
                 }
-                try {
-                    // The helper polls on its own. It exits when Latch closes its input pipe (session
-                    // ended or Latch stopped) or when this process is destroyed.
-                    helper.waitFor()
-                } catch (_: InterruptedException) {
+                val out = helper.outputStream
+                poke()
+                loop("root helper") { burst ->
+                    out.write(if (burst) 'b'.code else 'h'.code)
+                    out.flush()
                 }
+                runCatching { out.close() }
+                runCatching { helper.waitFor(1, java.util.concurrent.TimeUnit.SECONDS) }
+                runCatching { helper.destroy() }
                 drain.interrupt()
                 Log.i(TAG, "Root bar helper stopped")
             } catch (t: Throwable) {
@@ -125,11 +150,40 @@ object TransientBars {
             }
         }
 
-        private fun loop(label: String, call: () -> Unit) {
+        /**
+         * Runs [call] once, or about every millisecond for [BURST_MS] after a poke. Without a poke
+         * it wakes once per [HEARTBEAT_MS] for a single safety call. A failed call retries every
+         * [RETRY_MS] and gives up after [MAX_FAILURES].
+         */
+        private fun loop(label: String, call: (burst: Boolean) -> Unit) {
             var failures = 0
+            var burstEnd = 0L
+            var nextHeartbeat = SystemClock.elapsedRealtime() + HEARTBEAT_MS
             while (running) {
+                var triggered = false
+                synchronized(signal) {
+                    while (running && pending == 0 && failures == 0) {
+                        val now = SystemClock.elapsedRealtime()
+                        if (now < burstEnd) break
+                        val waitMs = nextHeartbeat - now
+                        if (waitMs <= 0) break
+                        try {
+                            signal.wait(waitMs)
+                        } catch (_: InterruptedException) {
+                            return
+                        }
+                    }
+                    if (pending > 0) {
+                        triggered = true
+                        pending = 0
+                    }
+                }
+                if (!running) return
+                val now = SystemClock.elapsedRealtime()
+                if (triggered) burstEnd = now + BURST_MS
+                val inBurst = now < burstEnd
                 try {
-                    call()
+                    call(inBurst)
                     if (failures > 0) Log.i(TAG, "Transient bar hiding recovered ($label)")
                     failures = 0
                 } catch (t: Throwable) {
@@ -140,7 +194,11 @@ object TransientBars {
                     }
                 }
                 try {
-                    Thread.sleep(if (failures > 0) RETRY_MS else POLL_MS)
+                    when {
+                        failures > 0 -> Thread.sleep(RETRY_MS)
+                        inBurst -> Thread.sleep(POLL_MS)
+                        else -> nextHeartbeat = SystemClock.elapsedRealtime() + HEARTBEAT_MS
+                    }
                 } catch (_: InterruptedException) {
                     return
                 }
@@ -151,11 +209,13 @@ object TransientBars {
 
 /**
  * Main class for the root helper. Latch runs it with app_process, which gives it the shell/root
- * binder identity, and it asks the window manager to hide transient bars until Latch closes its
- * input pipe or kills it.
+ * binder identity. Latch writes one byte per request on the helper's input pipe: `b` runs a short
+ * burst of hide calls (about every millisecond), `h` runs one call. The helper exits when Latch
+ * closes the pipe or kills it.
  */
 object TransientBarPoller {
     private const val POLL_MS = 1L
+    private const val BURST_MS = 300L
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -174,10 +234,21 @@ object TransientBarPoller {
         } catch (t: Throwable) {
             return
         }
+        val signal = Object()
+        var burstEnd = 0L
+        var single = false
         Thread {
             runCatching {
-                while (System.`in`.read() != -1) {
-                    // Wait for Latch to close the pipe.
+                while (true) {
+                    val b = System.`in`.read()
+                    if (b < 0) break
+                    synchronized(signal) {
+                        when (b.toChar()) {
+                            'b' -> burstEnd = maxOf(burstEnd, SystemClock.elapsedRealtime() + BURST_MS)
+                            else -> single = true
+                        }
+                        signal.notifyAll()
+                    }
                 }
             }
             Runtime.getRuntime().halt(0)
@@ -186,11 +257,26 @@ object TransientBarPoller {
             start()
         }
         while (true) {
-            runCatching { hide.invoke(windowManager, 0) }
-            try {
-                Thread.sleep(POLL_MS)
-            } catch (_: InterruptedException) {
-                return
+            synchronized(signal) {
+                while (burstEnd <= SystemClock.elapsedRealtime() && !single) {
+                    try {
+                        signal.wait()
+                    } catch (_: InterruptedException) {
+                        return
+                    }
+                }
+                single = false
+            }
+            while (true) {
+                runCatching { hide.invoke(windowManager, 0) }
+                val now = SystemClock.elapsedRealtime()
+                val end = synchronized(signal) { burstEnd }
+                if (now >= end) break
+                try {
+                    Thread.sleep(POLL_MS)
+                } catch (_: InterruptedException) {
+                    return
+                }
             }
         }
     }

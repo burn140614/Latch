@@ -26,4 +26,4 @@ For every release:
 - `./gradlew :app:assembleRelease` fails if the release key is not configured. Never publish a debug-signed APK.
 - Keep the same key for every release so the new APK installs over the old version and keeps app data. Check with `apksigner verify --print-certs` that the new APK has the same certificate as the previous release.
 
-Current version: **2.4** (`versionCode` 11).
+Current version: **2.5** (`versionCode` 12).

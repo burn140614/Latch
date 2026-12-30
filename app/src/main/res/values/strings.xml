@@ -3,7 +3,7 @@
     <string name="app_name">Latch</string>
     <string name="guard_service_label">Latch Guard</string>
     <string name="notify_service_label">Latch Notification Watch</string>
-    <string name="accessibility_description">Latch Guard reads the Volume Up + Volume Down exit combo, blocks hardware navigation keys during a session, and draws the passcode exit sheet over the locked app.</string>
+    <string name="accessibility_description">Latch Guard reads the Volume Up + Volume Down exit combo, blocks hardware navigation keys during a session, watches window changes to clear system bars the locked app reveals, and draws the passcode exit sheet over the locked app.</string>
     <string name="channel_session_name">Guided session</string>
     <string name="channel_session_description">Shown while Latch is guarding an app.</string>
     <string name="channel_status_name">Session updates</string>
