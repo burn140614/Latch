@@ -4,7 +4,7 @@ Latch brings an iPhone Guided Access–style session lock to any Android phone, 
 
 It works without Device Owner by using **Shizuku** or **root** to drive Android's own screen pinning, system-bar lockdown and settings.
 
-> **Status:** Latch 2.1. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
+> **Status:** Latch 2.2. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
 
 ## Features
 
@@ -18,7 +18,7 @@ It works without Device Owner by using **Shizuku** or **root** to drive Android'
 | Lock to any app | Launches any installed app with a launcher icon, pins its task, and keeps it there. |
 | Block the top bar | Disables the status bar expansion, notification shade, quick settings, notification peeks, search, and status icons through `cmd statusbar`. |
 | Block the navigation bar | Screen pinning plus Home/Recents disable flags seal the navigation bar; hardware Home/Recents/Assistant keys are filtered too. |
-| Block edge gestures | Two transparent accessibility-overlay strips cover the status bar area and the navigation/gesture bar area during a session. Swipes that start on those edges are consumed by Latch, so the hidden system bars cannot be pulled back in as blank bars that block touches. |
+| Keep hidden bars from coming back | Edge swipes are not blocked, so the locked app still gets swipes and taps at the top and bottom edges (for example an emulator's swipe up from the bottom). While the session runs, Latch keeps asking Android to hide the transient status and navigation bars, so a bar the system reveals is cleared within a fraction of a second instead of staying on screen and blocking touches. |
 | Auto-re-pin watchdog | Every ~0.65 s Latch checks the foreground app and lock-task state. If Android drops the pin or another app appears, it re-launches and re-pins the locked app and re-seals the bars. |
 | Deactivate on calls | Polls the call state and listens for `CATEGORY_CALL` alerts. An incoming or ongoing call ends the session, unpins the app, restores the bars, and lets the call UI through. |
 | Deactivate on important notifications | A notification listener ends the session when a chosen **wake-up app** posts an alert (ignores low-importance and ongoing service notifications). Calls and alarms always count. |
@@ -64,7 +64,7 @@ The guard needs:
 3. Start in either way:
    - tap **Start session**, or
    - hold **Vol ↑ + Vol ↓** together for about a second on the Latch screen.
-4. The app launches into screen pinning. The top bar and navigation bar are blocked, transparent guard strips absorb edge swipes so the hidden bars do not reappear, and the watchdog holds the app in front.
+4. The app launches into screen pinning. The top bar and navigation bar are blocked, edge swipes still reach the app, any transient bar Android reveals is cleared right away, and the watchdog holds the app in front.
 5. To leave, hold **Vol ↑ + Vol ↓** together for about a second. The Latch exit sheet appears over the locked app:
    - no passcode: tap **End session**;
    - with passcode: type your 4 digits;
@@ -91,7 +91,7 @@ The guard needs:
 | Combo | Hardware key filter in Latch Guard (`onKeyEvent`) detects both volume keys held for 0.9 s. On the Latch deck, the activity's `dispatchKeyEvent` handles the same combo. |
 | Exit sheet | A `TYPE_ACCESSIBILITY_OVERLAY` window, because Android blocks normal activities from appearing over a pinned task. |
 | Touch lock | A full-screen `TYPE_ACCESSIBILITY_OVERLAY` that consumes all touches; the exit sheet sits above it when opened. |
-| Gesture guards | With Touch lock off, two transparent `TYPE_ACCESSIBILITY_OVERLAY` strips cover the status-bar/cutout area at the top and the navigation/gesture inset at the bottom. Touches that start on them are consumed by Latch, so edge swipes never reach the system bars or their gesture monitors. The strips are removed while the exit sheet is open, rebuilt on rotation or fold changes, and replaced by the full-screen shield when Touch lock is on. |
+| Transient bars | Hiding the bars for the locked app does not stop Android from revealing them for a moment after an edge swipe. While a session runs, Latch calls the window manager's hidden `hideTransientBars(int)` method about every 35 ms through Shizuku (a binder call) or root (a small helper process started with `app_process`). Edge touches reach the locked app, and any bar the system reveals is cleared within one poll interval. The calls stop when the session ends. |
 | Rotation lock | Sets `system accelerometer_rotation=0` for the session and restores the saved value afterwards. |
 | Watchdog | `LatchSessionService` foreground service checks the foreground package + lock state, re-applies bar flags, and re-launches/re-pins if needed. |
 | Crash recovery | The active session and any changed settings are saved before launch. If Android restarts Latch's process mid-session, Latch restores the bars/settings, unpins and records the session as ended by guard loss. |
@@ -110,7 +110,7 @@ The guard needs:
 | Exit flow | Exit combo opens the accessibility overlay sheet; wrong passcode keeps the session locked; right passcode or **End session** unpins, restores `mDisabled1=0x0`, rotation and pin settings, and returns to Latch (debug and release APKs). |
 | Exit sheet reuse | Closing the sheet with × and pressing the combo again reopens it. |
 | Touch lock / volume mute / rotation lock | Touch shield ignores input until **Release touch lock**; single volume presses are swallowed and media volume stays unchanged; rotation lock toggles `accelerometer_rotation` 1 → 0 → 1. |
-| Gesture guards | With gesture navigation and Touch lock off, guard strips sat at the top (status bar + cutout, 160 px tall on the 720 × 1600 emulator) and bottom (gesture area, 72 px). Swipes injected at the bottom edge and top edge landed on the guard windows, SystemUI's Taskbar and StatusBar stayed hidden, and taps outside the strips still reached the app. Rotating to landscape rebuilt the strips at 56 px top / 72 px bottom and edge swipes were consumed there too; rotating back restored 160 px / 72 px. **Release touch lock** and **Back to app** restored the strips; **End session** removed them. With 3-button navigation the bottom strip was 104 px tall and behaved the same way. |
+| Edge touches and transient bars (2.2) | On the Android 15 emulator with gesture navigation, Shizuku and the debug and release builds, started a TouchProbe session (a fullscreen test app that hides the bars and logs touches). Bottom-edge swipes (y=1585 → 700, 400 ms and 1200 ms) reached the app as DOWN + MOVE events, `dumpsys window` showed InsetsPolicy `WINDOW_STATE_HIDDEN` 0.1 s later, and the test app's screen showed no bars right after the swipe. Without a session, the same swipe shows the transient bars for about 2 s. During a slow 1.2 s swipe, one of six `dumpsys` samples caught the transient state before the next poll cleared it. The session ended cleanly with the volume combo and **End session** (`mLockTaskModeState=NONE`, `mDisabled1=0x0`, poll thread gone), and a forced stop mid-session recovered on the next launch. The `app_process` helper (the root path) was also run from the installed APK as the shell user: it cleared the transient bars after a bottom-edge swipe and exited when its input pipe closed. |
 | Automatic exit | Ends on a simulated incoming call (`adb emu gsm call`), on a priority notification from a wake-up app, and on the 1-minute time limit (60 s). |
 | Crash recovery | A session left active by a killed process is unpinned and its settings restored on the next launch, with the summary marked as guard lost. |
 | Helper restart during exit | With Shizuku killed mid-session, cleanup retries until Shizuku is back, then completes the unpin and restore without losing the record. |
@@ -120,7 +120,7 @@ The guard needs:
 | Update flow (2.0 UI) | With a debug build labeled 1.2, the new update dialog appeared on launch against the published 1.3 release. **Later** closed it; **Settings** showed the update card, and **Check for updates on start** saved `auto_check_updates="false"` and back on. **Download and install** opened Android's "Install unknown apps" screen until allowed, then downloaded `latch-1.3.apk` (6,691,523 bytes, matching the release) with the progress bar, verified it, and opened the package installer's "Do you want to update this app?" prompt. The final install was cancelled. |
 | Silent pin and unpin (2.1) | On the Android 15 emulator with Shizuku and the release APK, started a Clock session from **Start session** and ended it with the volume combo and **End session**. No "App pinned" or "App unpinned" toast appeared in screenshots 2–6 s after each change. SystemUI's `TOAST_WINDOW` app op was `ignore` during the change and back to `default` about 4 s later. Startup recovery was also checked on the debug build: a simulated saved mute (`original_mode=allow`) changed the app op from `ignore` to `allow` on launch, and the saved value was cleared. |
 
-**Not separately verified by us:** the Root backend (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app), real carrier calls (the emulator call is simulated), the gesture guards on a real One UI 9 phone, the first-run setup guide on a real One UI 9 phone, the auto updater on a real One UI 9 phone, the One UI redesign on a real One UI 9 phone, the silent pin and unpin on a real One UI 9 phone, and completing the final installer confirmation for an in-place update. The guard strips, the setup guide, the updater and the One UI redesign are verified on the Android 15 emulator only. On the Galaxy Z Fold 8 Ultra running One UI 9, confirm that edge swipes no longer pull in the blank top and bottom bars, that the setup guide and new One UI layout read well on the phone, that the pinned and unpinned toasts are gone, and that the update prompt appears and installs cleanly.
+**Not separately verified by us:** the Root backend end to end (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app; its helper command was tested as the shell user), real carrier calls (the emulator call is simulated), the transient-bar hiding on a real One UI 9 phone, the first-run setup guide on a real One UI 9 phone, the auto updater on a real One UI 9 phone, the One UI redesign on a real One UI 9 phone, the silent pin and unpin on a real One UI 9 phone, and completing the final installer confirmation for an in-place update. The transient-bar hiding, the setup guide, the updater and the One UI redesign are verified on the Android 15 emulator only. On the Galaxy Z Fold 8 Ultra running One UI 9, confirm that bottom-edge swipes now reach the locked app (for example an emulator's swipe up from the bottom), that no status or navigation bar stays on screen after an edge swipe, that the setup guide and new One UI layout read well on the phone, that the pinned and unpinned toasts are gone, and that the update prompt appears and installs cleanly.
 
 ## Limits
 
@@ -131,10 +131,10 @@ Latch deliberately uses Android screen pinning, not Device Owner provisioning, s
 - **Call auto-exit depends on Android reporting the call state and the priority app posting a notification.** If phone permission is missing or the dialer uses a non-standard path, the call notification category is still checked.
 - **One UI versions vary.** Latch is tested on One UI 9 and targets AOSP commands that One UI ships. If a Samsung build removes `cmd statusbar` flag support, the pin itself still hides the bars, but the extra flag layer may be ignored. Please report the model and build.
 - **Overlay-heavy apps and games.** Screen pinning may block or interfere with apps that launch other activities (camera, file picker, custom tabs, in-app updates). Test your target app.
-- **Edge strips take edge touches.** While a session runs, touches that start in the top status-bar/cutout strip or the bottom gesture/navigation strip are ignored by design; they are what stop the blank system bars from reappearing. App controls drawn inside those strips cannot be tapped during a session.
+- **Transient bar hiding uses a hidden Android call.** While a session runs, Latch calls the window manager's hidden `hideTransientBars(int)` method through Shizuku or root. If the helper stops mid-session, or an Android build reveals the bars in a different way, the hidden bars can still slide in after an edge swipe and block touches until they hide themselves (a couple of seconds). A revealed bar can also flash for a moment before the next call clears it.
 - **The helper must be reachable to exit cleanly.** If Shizuku or root stops mid‑session, the exit sheet still opens, but unpin and bar restore retry for about 10 seconds with a fresh helper connection. If the helper stays down, the active-session record is kept and the next launch of Latch cleans it up. If Latch Guard itself is switched off, Latch ends the session as soon as it notices.
 - **Updates come from GitHub, not the Play Store.** Update checks need internet access and read the latest release from `github.com/burn140614/Latch`. Latch checks when the app opens (if the switch is on) or when you tap **Check for updates**. It does not update in the background without you opening the app, and Android always asks you to confirm the install. On Android 8+ you must allow “Install unknown apps” for Latch once.
-- **Reporting problems.** Please open an issue with logs (`adb logcat -s LatchSession LatchTaskOps LatchGuard LatchPrivilege`).
+- **Reporting problems.** Please open an issue with logs (`adb logcat -s LatchSession LatchTaskOps LatchGuard LatchPrivilege LatchTransientBars`).
 
 ## Versioning
 
@@ -147,7 +147,7 @@ Every release follows these rules:
 - Put the APK SHA-256 in the release notes and update this README's status line.
 - Never skip or reuse a version number.
 
-`AGENTS.md` repeats these rules for AI coding tools and new chats. Current version: **2.1** (`versionCode` 8).
+`AGENTS.md` repeats these rules for AI coding tools and new chats. Current version: **2.2** (`versionCode` 9).
 
 ## Build from source
 
@@ -169,7 +169,7 @@ Release signing can be supplied through `keystore.properties` or environment var
 app/src/main/java/com/burn140614/latch/
   LatchApp.kt                 notifications, Shizuku listeners, crash recovery
   core/                       config store, privileges, task ops, setup, updater, session controller
-  access/                     Latch Guard accessibility service, exit sheet, touch shield, gesture guards
+  access/                     Latch Guard accessibility service, exit sheet, touch shield
   notify/                     notification listener + priority alert rules
   service/                    foreground session watchdog
   ui/                         Jetpack Compose dashboard, onboarding guide, settings, sheets, passcode dialog

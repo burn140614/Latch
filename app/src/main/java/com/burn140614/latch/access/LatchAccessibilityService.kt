@@ -3,8 +3,6 @@ package com.burn140614.latch.access
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
-import android.content.res.Configuration
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -13,10 +11,8 @@ import android.os.Looper
 import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
@@ -33,8 +29,6 @@ class LatchAccessibilityService : AccessibilityService() {
 
     private var combo: VolumeComboTracker? = null
     private var shieldView: View? = null
-    private var topGuard: View? = null
-    private var bottomGuard: View? = null
     private var exitOverlay: ExitOverlayController? = null
 
     override fun onServiceConnected() {
@@ -90,17 +84,6 @@ class LatchAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        runOnMain {
-            if (SessionController.isActive) {
-                // Fold, rotate or resize: guard strips depend on the current insets.
-                removeGuardsNow()
-                syncLayersNow()
-            }
-        }
-    }
-
     override fun onDestroy() {
         val wasUs = instance === this
         Log.i(TAG, "Guard service destroyed wasUs=$wasUs active=${SessionController.isActive}")
@@ -109,7 +92,6 @@ class LatchAccessibilityService : AccessibilityService() {
         exitOverlay?.closeSilently()
         exitOverlay = null
         removeShieldNow()
-        removeGuardsNow()
         SessionController.setOverlayShowing(false)
         super.onDestroy()
         if (wasUs && SessionController.isActive) {
@@ -131,23 +113,16 @@ class LatchAccessibilityService : AccessibilityService() {
         runOnMain { syncLayersNow() }
     }
 
-    /** Keeps the touch shield, gesture guards and exit sheet mutually exclusive. */
+    /** Keeps the touch shield and the exit sheet mutually exclusive. */
     private fun syncLayersNow() {
         val active = SessionController.isActive
         val overlay = SessionController.isOverlayShowing
         val locked = SessionController.isTouchLocked
-        if (!active || overlay) {
+        if (!active || overlay || !locked) {
             removeShieldNow()
-            removeGuardsNow()
             return
         }
-        if (locked) {
-            removeGuardsNow()
-            ensureShieldNow()
-        } else {
-            removeShieldNow()
-            ensureGuardsNow()
-        }
+        ensureShieldNow()
     }
 
     private fun ensureShieldNow() {
@@ -172,112 +147,6 @@ class LatchAccessibilityService : AccessibilityService() {
             wm.addView(view, params)
             shieldView = view
         }.onFailure { Log.w(TAG, "Could not add touch shield: ${it.message}") }
-    }
-
-    /**
-     * Transparent, touchable strips over the status bar and gesture/navigation bar areas. They are
-     * trusted accessibility overlays, so touches that start on them are delivered to Latch instead
-     * of the system bars or the gesture monitor. This stops edge swipes from pulling in the blank
-     * status and navigation bars while the session is active.
-     */
-    private fun ensureGuardsNow() {
-        if (topGuard != null && bottomGuard != null) return
-        removeGuardsNow()
-        val top = buildGuardView()
-        val topParams = guardParams(Gravity.TOP or Gravity.START, topGuardHeight(), "Latch top gesture guard")
-        runCatching {
-            wm.addView(top, topParams)
-            topGuard = top
-        }.onFailure { Log.w(TAG, "Could not add top gesture guard: ${it.message}") }
-        val bottom = buildGuardView()
-        val bottomParams = guardParams(Gravity.BOTTOM or Gravity.START, bottomGuardHeight(), "Latch bottom gesture guard")
-        runCatching {
-            wm.addView(bottom, bottomParams)
-            bottomGuard = bottom
-        }.onFailure { Log.w(TAG, "Could not add bottom gesture guard: ${it.message}") }
-    }
-
-    private fun guardParams(gravityValue: Int, height: Int, label: String): WindowManager.LayoutParams {
-        return WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            height,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = gravityValue
-            title = label
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                fitInsetsTypes = 0
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
-        }
-    }
-
-    private fun buildGuardView(): View {
-        val view = object : View(this) {
-            override fun performClick(): Boolean {
-                super.performClick()
-                return true
-            }
-        }
-        view.setBackgroundColor(Color.TRANSPARENT)
-        view.isClickable = true
-        view.isFocusable = false
-        view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        view.setOnTouchListener { _, event ->
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                Log.d(TAG, "Gesture guard consumed touch at y=${event.rawY.toInt()}")
-            }
-            true
-        }
-        return view
-    }
-
-    private fun topGuardHeight(): Int {
-        val base = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val insets = wm.currentWindowMetrics.windowInsets
-            maxOf(
-                insets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top,
-                insets.getInsetsIgnoringVisibility(WindowInsets.Type.displayCutout()).top,
-                insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemGestures()).top
-            )
-        } else {
-            val res = resources
-            val id = res.getIdentifier("status_bar_height", "dimen", "android")
-            if (id > 0) res.getDimensionPixelSize(id) else dp(28)
-        }
-        return base.coerceAtLeast(dp(24)) + dp(4)
-    }
-
-    private fun bottomGuardHeight(): Int {
-        val base = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val insets = wm.currentWindowMetrics.windowInsets
-            maxOf(
-                insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom,
-                insets.getInsetsIgnoringVisibility(WindowInsets.Type.mandatorySystemGestures()).bottom,
-                insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemGestures()).bottom
-            )
-        } else {
-            val res = resources
-            val id = res.getIdentifier("navigation_bar_height", "dimen", "android")
-            if (id > 0) res.getDimensionPixelSize(id) else dp(40)
-        }
-        return base.coerceAtLeast(dp(24)) + dp(4)
-    }
-
-    private fun removeGuardsNow() {
-        val top = topGuard
-        val bottom = bottomGuard
-        topGuard = null
-        bottomGuard = null
-        if (top != null) runCatching { wm.removeViewImmediate(top) }
-        if (bottom != null) runCatching { wm.removeViewImmediate(bottom) }
     }
 
     private fun buildShieldView(): View {
@@ -354,7 +223,6 @@ class LatchAccessibilityService : AccessibilityService() {
         runOnMain {
             if (!SessionController.isActive || exitOverlay != null) return@runOnMain
             removeShieldNow()
-            removeGuardsNow()
             SessionController.setOverlayShowing(true)
             val controller = ExitOverlayController(
                 service = this,
@@ -397,7 +265,6 @@ class LatchAccessibilityService : AccessibilityService() {
         exitOverlay?.closeSilently()
         exitOverlay = null
         removeShieldNow()
-        removeGuardsNow()
         SessionController.setOverlayShowing(false)
     }
 

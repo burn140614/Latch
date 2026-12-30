@@ -163,6 +163,7 @@ object SessionController {
             }
             LatchSessionService.updateNotification(ctx, target.label)
             TaskOps.blockSystemBars(backend, true)
+            TransientBars.start(newSession.backendKind)
 
             if (!isCurrent(newSession)) throw SessionAborted()
             if (!TaskOps.launch(backend, target.component)) {
@@ -196,6 +197,7 @@ object SessionController {
                 }
                 starting = false
             }
+            TransientBars.stop()
             LatchAccessibilityService.instance?.removeAllOverlays()
             runCatching { TaskOps.unpin(backend) }
             runCatching { TaskOps.blockSystemBars(backend, false) }
@@ -354,6 +356,7 @@ object SessionController {
             starting = false
         }
         Log.i(TAG, "Session ending: $reason ($detail)")
+        TransientBars.stop()
         LatchAccessibilityService.instance?.removeAllOverlays()
         scope.launch {
             val ctx = appContext
@@ -464,6 +467,7 @@ object SessionController {
                 )
             )
             LatchSessionService.stop(ctx)
+            TransientBars.stop()
             LatchAccessibilityService.instance?.removeAllOverlays()
             TaskOps.restorePendingToastMute()
         }
