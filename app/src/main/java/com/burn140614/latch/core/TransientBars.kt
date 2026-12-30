@@ -20,7 +20,8 @@ import rikka.shizuku.SystemServiceHelper
  */
 object TransientBars {
     private const val TAG = "LatchTransientBars"
-    private const val POLL_MS = 35L
+    private const val POLL_MS = 1L
+    private const val RETRY_MS = 35L
     private const val MAX_FAILURES = 25
 
     private val lock = Any()
@@ -46,7 +47,10 @@ object TransientBars {
         private var process: Process? = null
 
         fun start() {
-            thread = Thread({ run() }, "latch-transient-bars").apply {
+            thread = Thread({
+                runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY) }
+                run()
+            }, "latch-transient-bars").apply {
                 isDaemon = true
                 start()
             }
@@ -136,7 +140,7 @@ object TransientBars {
                     }
                 }
                 try {
-                    Thread.sleep(POLL_MS)
+                    Thread.sleep(if (failures > 0) RETRY_MS else POLL_MS)
                 } catch (_: InterruptedException) {
                     return
                 }
@@ -151,10 +155,11 @@ object TransientBars {
  * input pipe or kills it.
  */
 object TransientBarPoller {
-    private const val POLL_MS = 35L
+    private const val POLL_MS = 1L
 
     @JvmStatic
     fun main(args: Array<String>) {
+        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY) }
         val hide: java.lang.reflect.Method
         val windowManager: Any
         try {

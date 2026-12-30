@@ -22,8 +22,8 @@ android {
         applicationId = "com.burn140614.latch"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "2.2"
+        versionCode = 10
+        versionName = "2.3"
         vectorDrawables { useSupportLibrary = true }
     }
 

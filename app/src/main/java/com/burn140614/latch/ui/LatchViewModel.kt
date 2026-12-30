@@ -441,7 +441,6 @@ class LatchViewModel(app: Application) : AndroidViewModel(app) {
     fun openNotificationAccessSettings() = AppSetup.openNotificationAccessSettings(ctx)
     fun openAppDetails() = AppSetup.openAppDetails(ctx)
     fun openShizuku() = AppSetup.openShizuku(ctx)
-    fun openDeveloperOptions() = AppSetup.openDeveloperOptions(ctx)
 
     fun openAppPicker() {
         _state.update { it.copy(showAppPicker = true) }

@@ -181,14 +181,14 @@ fun SetupSheet(
                     if (status.selectedBackend == Backend.SHIZUKU && !status.shizukuInstalled) {
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "Install Shizuku, start it from Wireless debugging, then tap Recheck.",
+                            text = "Install Shizuku, start it, then tap Recheck.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )
                     } else if (status.selectedBackend == Backend.SHIZUKU && !status.shizukuBinderAlive) {
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "Shizuku is not running. Open it, start it from Wireless debugging, then tap Recheck.",
+                            text = "Shizuku is not running. Open it and start it, then tap Recheck.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant
                         )

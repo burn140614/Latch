@@ -265,21 +265,14 @@ private fun ShizukuStep(status: SetupStatus, vm: LatchViewModel) {
         ShizukuStatusCard(status = status, vm = vm)
         NumberedCard(
             number = "1",
-            title = "Turn on Wireless debugging",
-            text = "In Settings, open About phone › Software information and tap Build number 7 times. Then turn on Wireless debugging in Developer options and connect to Wi-Fi.",
-            actionLabel = "Open developer options",
-            onAction = vm::openDeveloperOptions
-        )
-        NumberedCard(
-            number = "2",
             title = "Start Shizuku",
-            text = "Open Shizuku and follow its pairing steps for Wireless debugging. Allow notifications so it can show the pairing code.",
+            text = "Open Shizuku and start the service. Allow notifications if it asks.",
             actionLabel = "Open Shizuku",
             onAction = vm::openShizuku,
             done = status.shizukuBinderAlive
         )
         NumberedCard(
-            number = "3",
+            number = "2",
             title = "Allow Latch",
             text = "Come back and tap Grant access above, then choose Allow.",
             done = status.shizukuGranted
