@@ -4,7 +4,7 @@ Latch brings an iPhone Guided Access–style session lock to any Android phone, 
 
 It works without Device Owner by using **Shizuku** or **root** to drive Android's own screen pinning, system-bar lockdown and settings.
 
-> **Status:** Latch 2.3. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
+> **Status:** Latch 2.4. Built for Android 8.0+ (API 26+). Tested on a **Samsung Galaxy Z Fold 8 Ultra running One UI 9** and on an Android 15 emulator with Shizuku. It is not a hardware security boundary — see [Limits](#limits).
 
 ## Features
 
@@ -28,7 +28,7 @@ It works without Device Owner by using **Shizuku** or **root** to drive Android'
 | Volume-key mute | Optional blocking of single volume presses. Holding both keys still opens the exit sheet. |
 | One-tap setup | Shizuku/root enables Latch Guard (accessibility), the notification watch, and grants phone + notification permissions. |
 | First-run setup guide | The first time Latch opens, a four-step guide walks through installing and starting Shizuku, granting access, switching on the guard, and how to start and exit a session. Reopen it any time from **Set up** → **Open setup guide**. |
-| Auto updater and settings | When the app opens, Latch asks GitHub for the latest release and shows an update prompt if a newer version exists. The round settings button in the top bar opens **Settings**, with the current version, **Check for updates**, and a **Check for updates on start** switch. **Update** downloads the release APK, checks its SHA-256 when GitHub provides one, and opens Android's installer. |
+| Auto updater and settings | When the app opens, Latch asks GitHub for the latest release and shows an update prompt if a newer version exists. The round settings button in the top bar opens **Settings**, with the current version, **Check for updates**, and a **Check for updates on start** switch. **Update** downloads the release APK, checks its SHA-256 when GitHub provides one, and opens Android's installer. Every release from 2.4 uses the same release key, so the installer updates Latch in place and keeps your data. |
 
 ## Requirements
 
@@ -120,8 +120,9 @@ The guard needs:
 | Update flow (2.0 UI) | With a debug build labeled 1.2, the new update dialog appeared on launch against the published 1.3 release. **Later** closed it; **Settings** showed the update card, and **Check for updates on start** saved `auto_check_updates="false"` and back on. **Download and install** opened Android's "Install unknown apps" screen until allowed, then downloaded `latch-1.3.apk` (6,691,523 bytes, matching the release) with the progress bar, verified it, and opened the package installer's "Do you want to update this app?" prompt. The final install was cancelled. |
 | Silent pin and unpin (2.1) | On the Android 15 emulator with Shizuku and the release APK, started a Clock session from **Start session** and ended it with the volume combo and **End session**. No "App pinned" or "App unpinned" toast appeared in screenshots 2–6 s after each change. SystemUI's `TOAST_WINDOW` app op was `ignore` during the change and back to `default` about 4 s later. Startup recovery was also checked on the debug build: a simulated saved mute (`original_mode=allow`) changed the app op from `ignore` to `allow` on launch, and the saved value was cleared. |
 | Transient bar speed and setup text (2.3) | On the Android 15 emulator with gesture navigation, Shizuku and the release APK, started a TouchProbe session and swiped up from the bottom. After a 400 ms swipe, `dumpsys window` showed InsetsPolicy `WINDOW_STATE_HIDDEN` with no transient types at 0.0 s and 0.1 s; during a slow 1.2 s swipe, 8 of 8 `dumpsys` samples showed no transient state (the 2.2 build let 1 of 6 samples catch it). All swipe touches reached TouchProbe, the screenshot showed no bars, and the session ended cleanly with the volume combo and **End session** (`mLockTaskModeState=NONE`, `mDisabled1=0x0`, poll thread gone). Without a session, the same swipe left the transient bars on screen for about 2 s. The setup guide's Shizuku step showed **Start Shizuku** and **Allow Latch** only, with no Wireless debugging text, and the Setup sheet showed "Shizuku is not running. Open it and start it, then tap Recheck." The updated `app_process` helper was run from the installed APK as the shell user: it hid the transient bars after a bottom-edge swipe and exited when its input pipe closed. |
+| In-place update (2.4) | On the Android 15 emulator, the published **2.3 release APK** was installed and used (locked app TouchProbe, a session summary, wake-up apps). The **2.4 release APK** was installed over it without uninstalling (`adb install -r`): the install succeeded, the package changed from versionCode 10 / 2.3 to versionCode 11 / 2.4, `firstInstallTime` did not change, the shared-preference files kept the same SHA-256, and the launched 2.4 app still showed **TouchProbe** as the locked app, **Last session**, and **Messaging, Phone** as wake-up apps. The 2.3 and 2.4 APKs have the same signing certificate (SHA-256 `43c4f3aaef3a340feb28e3da025e9bf5f15ae6b455e5888d728f2fe8d41d3fdd`). A release build without the release key now fails before it can make an APK. Android's installer prompt was not clicked on the emulator; `adb install -r` uses the same package-manager update path. |
 
-**Not separately verified by us:** the Root backend end to end (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app; its helper command was tested as the shell user), real carrier calls (the emulator call is simulated), the transient-bar hiding on a real One UI 9 phone, the first-run setup guide on a real One UI 9 phone, the auto updater on a real One UI 9 phone, the One UI redesign on a real One UI 9 phone, the silent pin and unpin on a real One UI 9 phone, and completing the final installer confirmation for an in-place update. The transient-bar hiding, the setup guide, the updater and the One UI redesign are verified on the Android 15 emulator only. On the Galaxy Z Fold 8 Ultra running One UI 9, confirm that bottom-edge swipes now reach the locked app (for example an emulator's swipe up from the bottom), that no status or navigation bar stays on screen after an edge swipe, that the setup guide and new One UI layout read well on the phone, that the pinned and unpinned toasts are gone, and that the update prompt appears and installs cleanly.
+**Not separately verified by us:** the Root backend end to end (the test emulator's `su` is only executable by the `shell` group, so it cannot be driven from an app; its helper command was tested as the shell user), real carrier calls (the emulator call is simulated), the transient-bar hiding on a real One UI 9 phone, the first-run setup guide on a real One UI 9 phone, the auto updater on a real One UI 9 phone, the One UI redesign on a real One UI 9 phone, the silent pin and unpin on a real One UI 9 phone, and completing the final installer confirmation for an in-place update (the update itself was verified with `adb install -r`), and the 2.4 in-place update on a real One UI 9 phone. The transient-bar hiding, the setup guide, the updater and the One UI redesign are verified on the Android 15 emulator only. On the Galaxy Z Fold 8 Ultra running One UI 9, confirm that bottom-edge swipes now reach the locked app (for example an emulator's swipe up from the bottom), that no status or navigation bar stays on screen after an edge swipe, that the setup guide and new One UI layout read well on the phone, that the pinned and unpinned toasts are gone, and that the update prompt appears and installs cleanly.
 
 ## Limits
 
@@ -134,7 +135,7 @@ Latch deliberately uses Android screen pinning, not Device Owner provisioning, s
 - **Overlay-heavy apps and games.** Screen pinning may block or interfere with apps that launch other activities (camera, file picker, custom tabs, in-app updates). Test your target app.
 - **Transient bar hiding uses a hidden Android call.** While a session runs, Latch calls the window manager's hidden `hideTransientBars(int)` method through Shizuku or root. The calls run about every millisecond, which uses more CPU and battery during a session than a slower poll. If the helper stops mid-session, or an Android build reveals the bars in a different way, the hidden bars can still slide in after an edge swipe and block touches until they hide themselves (a couple of seconds). A revealed bar can still flash for a moment before the next call clears it.
 - **The helper must be reachable to exit cleanly.** If Shizuku or root stops mid‑session, the exit sheet still opens, but unpin and bar restore retry for about 10 seconds with a fresh helper connection. If the helper stays down, the active-session record is kept and the next launch of Latch cleans it up. If Latch Guard itself is switched off, Latch ends the session as soon as it notices.
-- **Updates come from GitHub, not the Play Store.** Update checks need internet access and read the latest release from `github.com/burn140614/Latch`. Latch checks when the app opens (if the switch is on) or when you tap **Check for updates**. It does not update in the background without you opening the app, and Android always asks you to confirm the install. On Android 8+ you must allow “Install unknown apps” for Latch once.
+- **Updates come from GitHub, not the Play Store.** Update checks need internet access and read the latest release from `github.com/burn140614/Latch`. Latch checks when the app opens (if the switch is on) or when you tap **Check for updates**. It does not update in the background without you opening the app, and Android always asks you to confirm the install. On Android 8+ you must allow “Install unknown apps” for Latch once. All releases from 2.4 use the same release key, so they install over the old version in place and keep app data. Versions up to 2.3 were signed with temporary debug keys that changed between build machines, so a phone on 2.3 can update to 2.4 in place, but a phone on 2.2 or older must uninstall once before installing 2.4 (the old keys are lost).
 - **Reporting problems.** Please open an issue with logs (`adb logcat -s LatchSession LatchTaskOps LatchGuard LatchPrivilege LatchTransientBars`).
 
 ## Versioning
@@ -146,9 +147,10 @@ Every release follows these rules:
 - Every release increases `versionCode` in `app/build.gradle.kts` by 1.
 - `versionName`, the release title (`Latch v<version>`), the git tag (`v<version>`) and the APK asset name (`latch-<version>.apk`) all use the same version.
 - Put the APK SHA-256 in the release notes and update this README's status line.
+- Every release must be signed with the project release key so it installs over the previous version and keeps app data. Never publish a debug-signed APK.
 - Never skip or reuse a version number.
 
-`AGENTS.md` repeats these rules for AI coding tools and new chats. Current version: **2.3** (`versionCode` 10).
+`AGENTS.md` repeats these rules for AI coding tools and new chats. Current version: **2.4** (`versionCode` 11).
 
 ## Build from source
 
@@ -158,11 +160,20 @@ Requirements: JDK 17 and Android SDK platform 35 + build-tools 35.0.0.
 export JAVA_HOME=/path/to/jdk17
 export ANDROID_HOME=/path/to/android-sdk
 ./gradlew :app:assembleDebug
-# release build (debug key unless LATCH_KEYSTORE vars or keystore.properties are supplied)
+# release build (fails if the release key is not configured)
 ./gradlew :app:assembleRelease
 ```
 
-Release signing can be supplied through `keystore.properties` or environment variables `LATCH_KEYSTORE`, `LATCH_KEYSTORE_PASSWORD`, `LATCH_KEY_ALIAS`, `LATCH_KEY_PASSWORD`. Keys are never committed.
+Release builds must be signed with the project release key. Without it, `assembleRelease` fails with an error instead of falling back to the debug key. Put the key details in `keystore.properties` (untracked) or set the same environment variables:
+
+```properties
+LATCH_KEYSTORE=signing/latch-release.jks
+LATCH_KEYSTORE_PASSWORD=…
+LATCH_KEY_ALIAS=androiddebugkey
+LATCH_KEY_PASSWORD=…
+```
+
+`LATCH_KEYSTORE` is a path from the repository root. The release keystore is `signing/latch-release.jks`; both it and `keystore.properties` are untracked and must never be committed. Keep the same keystore for every release so updates install over the previous version and keep app data.
 
 ## Project layout
 

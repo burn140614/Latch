@@ -20,4 +20,10 @@ For every release:
 5. Update the status line in `README.md` to the new version.
 6. Never reuse, skip or change a released version number.
 
-Current version: **2.3** (`versionCode` 10).
+## Release signing (always follow)
+
+- Release APKs must be signed with the project release key: `signing/latch-release.jks` with its details in `keystore.properties` (both untracked; never commit them).
+- `./gradlew :app:assembleRelease` fails if the release key is not configured. Never publish a debug-signed APK.
+- Keep the same key for every release so the new APK installs over the old version and keeps app data. Check with `apksigner verify --print-certs` that the new APK has the same certificate as the previous release.
+
+Current version: **2.4** (`versionCode` 11).

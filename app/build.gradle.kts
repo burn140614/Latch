@@ -14,6 +14,9 @@ val keystoreProps = Properties().apply {
 fun prop(name: String): String? =
     keystoreProps.getProperty(name) ?: System.getenv(name)
 
+val releaseKeyFile = prop("LATCH_KEYSTORE")?.takeIf { it.isNotBlank() }?.let { rootProject.file(it) }
+val hasReleaseSigning = releaseKeyFile != null && releaseKeyFile.exists()
+
 android {
     namespace = "com.burn140614.latch"
     compileSdk = 35
@@ -22,16 +25,15 @@ android {
         applicationId = "com.burn140614.latch"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "2.3"
+        versionCode = 11
+        versionName = "2.4"
         vectorDrawables { useSupportLibrary = true }
     }
 
-    val storePath = prop("LATCH_KEYSTORE")
     signingConfigs {
-        if (!storePath.isNullOrBlank() && file(storePath).exists()) {
+        if (hasReleaseSigning) {
             create("release") {
-                storeFile = file(storePath)
+                storeFile = releaseKeyFile
                 storePassword = prop("LATCH_KEYSTORE_PASSWORD")
                 keyAlias = prop("LATCH_KEY_ALIAS")
                 keyPassword = prop("LATCH_KEY_PASSWORD")
@@ -44,7 +46,7 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
         debug {
             applicationIdSuffix = ".debug"
@@ -69,6 +71,22 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+}
+
+if (!hasReleaseSigning) {
+    val requireReleaseSigning = tasks.register("requireReleaseSigning") {
+        doFirst {
+            throw GradleException(
+                "Release signing is not configured. Put the project release key in keystore.properties " +
+                    "(LATCH_KEYSTORE, LATCH_KEYSTORE_PASSWORD, LATCH_KEY_ALIAS, LATCH_KEY_PASSWORD) or set " +
+                    "the same environment variables. Release APKs must use the shared release key so they " +
+                    "install over older versions and keep app data; the debug key is not allowed."
+            )
+        }
+    }
+    tasks.matching { it.name.startsWith("packageRelease") || it.name == "bundleRelease" }.configureEach {
+        dependsOn(requireReleaseSigning)
     }
 }
 
