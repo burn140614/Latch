@@ -20,6 +20,14 @@ For every release:
 5. Update the status line in `README.md` to the new version.
 6. Never reuse, skip or change a released version number.
 
+## Testing after a release (always follow)
+
+After you publish a new release:
+
+1. Ask the user to test the new release on their phone.
+2. If the user reports an issue, fix it and make a new release with the next version number (follow the versioning rules above).
+3. If the user reports no issue, edit the GitHub release notes to say that the user tested the release on their phone and it worked. Do not add that line before the user confirms.
+
 ## Release signing (always follow)
 
 - Release APKs must be signed with the project release key: `signing/latch-release.jks` with its details in `keystore.properties` (both untracked; never commit them).
